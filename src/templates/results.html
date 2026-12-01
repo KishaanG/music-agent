@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+
+{% block title %}
+    {{ super() }} - Home
+{% endblock %}
+
+{% block content %}
+    <table  class="table table-striped w-100" 
+        style="table-layout: fixed; color: black;">
+    <thead>
+        <tr>
+            <th scope="col"
+                class="w-25 text-center">
+                #
+            </th>
+            <th scope="col"
+                class="w-25 text-center">
+                Artist
+            </th>
+            <th scope="col" 
+                class="w-25">
+                Song Title
+            </th>
+            <th scope="col" 
+                class="w-25 text-center">
+                Rating %
+            </th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for i, data in results %}
+        <tr>
+            <th scope="row"
+                class="text-center">
+                {{ i }}
+            </th>
+            <td>
+                {{ data["artist"] }}
+            </td>
+            <td>
+                {{ data["title"] }}
+            </td>
+            <td>
+                {{ data["percentage"] }}
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

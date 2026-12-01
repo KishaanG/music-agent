@@ -59,7 +59,6 @@ def compare(comp_id):
     if comp_id not in comparisons:
         return renderIndex(error="Comparison not found. Please select two playlists.")
     comp = comparisons[comp_id]
-    print(comp.current())
     return render_template("compare.html", comp=comp)
 
 @app.route("/compare/<comp_id>/rate", methods=["POST"])
@@ -73,3 +72,11 @@ def rate(comp_id):
     except Exception as e:
         renderIndex(error=e)
     return redirect(url_for("compare", comp_id=comp_id))
+
+@app.route("/results/<comp_id>", methods=["GET"])
+def results(comp_id):
+    if comp_id not in comparisons:
+        return renderIndex(error="Comparison not found. Please select two playlists.")
+    comp = comparisons[comp_id]
+    data = comp.getResults()
+    return render_template("results.html", playlist_data=data["playlist_data"], results=enumerate(data["results"]))

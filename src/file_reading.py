@@ -1,4 +1,5 @@
 import os
+import json
 
 __all__ = [
     "getJSONFileFullPathname",
@@ -8,16 +9,20 @@ __all__ = [
     "getAudioFolderPathname"
 ]
 
+RESULTS_FOLDER = "./results"
 TEMPORARY_AUDIO_FOLDER = "./audio_files"
 FEATURE_DATA_FOLDER = "./feature_data"
-FILENAME_PREFIX = "playlist_features_"
+
+FEATURE_PREFIX = "playlist_features_"
+RESULT_PREFIX = "comparison_results_"
+
 JSON_EXTENSION = ".json"
 
 def getJSONFileFullPathname(id):
-    return os.path.join(FEATURE_DATA_FOLDER, f"{FILENAME_PREFIX}{id}{JSON_EXTENSION}")
+    return os.path.join(FEATURE_DATA_FOLDER, f"{FEATURE_PREFIX}{id}{JSON_EXTENSION}")
 
 def getIDFromFilename(filename):
-    return filename.removeprefix(FILENAME_PREFIX).removesuffix(JSON_EXTENSION)
+    return filename.removeprefix(FEATURE_PREFIX).removesuffix(JSON_EXTENSION)
 
 def getFilenames():
     return [ getIDFromFilename(f) for f in os.listdir(FEATURE_DATA_FOLDER) if os.path.isfile(os.path.join(FEATURE_DATA_FOLDER, f)) ]
@@ -27,3 +32,12 @@ def playlistAlreadyAnalyzed(id):
 
 def getAudioFolderPathname():
     return TEMPORARY_AUDIO_FOLDER
+
+def getFeatureData(playlist_id):
+    with open(getJSONFileFullPathname(playlist_id), "r", encoding="utf-8") as file:
+        return json.load(file)
+
+def uploadResults(results, comp_id):
+    pathname = os.path.join(RESULTS_FOLDER, f"{RESULT_PREFIX}{comp_id}{JSON_EXTENSION}")
+    with open(pathname, "w", encoding="utf-8") as file:
+        json.dump(results, file, indent=2, ensure_ascii=False)

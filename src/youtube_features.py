@@ -176,7 +176,8 @@ def getPlaylistOwner(playlist_id):
     return {
         "owner_channel_id": snippet["channelId"],
         "owner_name": snippet["channelTitle"],
-        "playlist_title": snippet["title"]
+        "playlist_title": snippet["title"],
+        "playlist_id": playlist_id
     }
 
 def extractPlaylistFeatures(playlist):
