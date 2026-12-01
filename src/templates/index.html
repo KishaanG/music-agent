@@ -25,10 +25,68 @@
             </div>
             <div class="card-body">
                 Your playlist has been analyzed and the data has been saved.
+                {% if skipped %}
+                Skipped {{ skipped }} long video(s) you didn't keep.
+                {% endif %}
             </div>
         </div>
         {% endif %}
     </div>
+    {% if long_songs %}
+    <div class="container my-4">
+        <div class="card text-bg-warning">
+            <div class="card-header">
+                Is this the correct song?
+            </div>
+            <div class="card-body">
+                <p class="card-text">
+                    These videos are over {{ max_minutes }} minutes or have an unknown length, so they might be a mix
+                    or the wrong upload. Tick the ones that are the correct song. Unticked ones will be skipped.
+                </p>
+                <form   action="{{ url_for('index') }}"
+                        method="POST">
+                    <input type="hidden" name="url" value="{{ pending_url }}">
+                    <input type="hidden" name="confirmed" value="true">
+                    <table  class="table table-striped w-100"
+                            style="color: black;">
+                        <thead>
+                            <tr>
+                                <th scope="col" class="text-center">Keep</th>
+                                <th scope="col">Video</th>
+                                <th scope="col" class="text-center">Length</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for song in long_songs %}
+                            <tr>
+                                <td class="text-center">
+                                    <input  class="form-check-input"
+                                            type="checkbox"
+                                            name="keep"
+                                            value="{{ song.id }}"
+                                            id="keep-{{ song.id }}">
+                                </td>
+                                <td class="text-break">
+                                    <label for="keep-{{ song.id }}">{{ song.title }}</label>
+                                    <span class="text-body-secondary">by {{ song.artist }}</span>
+                                    <a href="{{ song.url }}" target="_blank" rel="noopener noreferrer">Open on YouTube</a>
+                                </td>
+                                <td class="text-center">
+                                    {{ song.length }}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                    <button type="submit"
+                            class="btn btn-success">
+                        Continue
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% endif %}
     <div class="container my-4">
         <div class="card text-bg-primary">
             <div class="card-header">

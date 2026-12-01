@@ -21,7 +21,7 @@ class SongRating():
         self._current_song = None
         self._progress = 0.0
 
-        self._thompsonSampling()
+        self._uncertaintySampling()
 
     def current(self):
         return self._current_song
@@ -42,13 +42,17 @@ class SongRating():
         self._model.update(self._X[[idx]], like)
         self._songs_to_rate.remove(self._current_song)
         self._updateProgress()
-        self._thompsonSampling()
+        self._uncertaintySampling()
 
     def getPlaylistData(self):
         return self._playlist_data
     
     def getProgress(self):
         return f"{(self._progress * 100):.2f}"
+
+    # Progress as a number from 0 to 1, for comparing (getProgress is text for display)
+    def getProgressValue(self):
+        return self._progress
 
     def getFinalPredictions(self):
         if not self.allRatingsCompleted():
@@ -70,16 +74,16 @@ class SongRating():
     def _updateProgress(self):
         self._progress = 1 - (self._get_mean_uncertainty() / self._init_uncertainty)
 
-    def _thompsonSampling(self):
-        w = self._model.sampleWeights()
-        scores = self._X @ w
+    # Pick the unrated song the model is least sure about
+    def _uncertaintySampling(self):
+        _, std = self._model.predict(self._X)
 
         for i, id in enumerate(self._song_ids):
             if id not in self._songs_to_rate:
-                scores[i] = -np.inf
+                std[i] = -np.inf
 
-        best_idx = np.argmax(scores)
-        if scores[best_idx] == -np.inf:
+        best_idx = np.argmax(std)
+        if std[best_idx] == -np.inf:
             self._current_song = None
         else:
             self._current_song = self._song_ids[best_idx]
@@ -161,22 +165,23 @@ class Comparison():
             data[i]["progress"] = x.getProgress()
         return data
 
-    # Returns tuple of indexes for _sr: (<owner_idx>, <rater_idx>)
+    # Returns the index in _sr of who rates next: the person with less progress
     def _whosNext(self):
         for i, x in enumerate(self._sr):
             if x.allRatingsCompleted():
-                return 1 - i, i
-        idx = 0 if (self._sr[0].getProgress() <= self._sr[1].getProgress()) else 1
-        return idx, 1 - idx
+                return 1 - i
+        return 0 if self._sr[0].getProgressValue() <= self._sr[1].getProgressValue() else 1
 
     def _next(self):
         if self._current is not None:
             raise RuntimeError("Rate current song before getting next one.")
-        idx_o, idx_r = self._whosNext()
+        idx = self._whosNext()
+        # _sr[idx] models person idx's taste and offers songs from the other playlist,
+        # so person idx is both the rater and the owner of the model being trained
         self._current = {
-            "owner": idx_o,
-            "rater": idx_r,
-            "song": self._sr[idx_o].current()
+            "owner": idx,
+            "rater": idx,
+            "song": self._sr[idx].current()
         }
 
 if __name__ == "__main__":
