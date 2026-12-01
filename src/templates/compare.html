@@ -8,20 +8,20 @@
     <div class="container my-4">
         <div class="row">
             <div class="col">
-                <div class="card {{ 'text-bg-primary' if comp.current()['rater']['idx'] == 0 else 'text-bg-secondary' }}">
+                <div class="card {{ 'text-bg-primary' if comp.current()['rater'] == 0 else 'text-bg-secondary' }}">
                     <div class="card-body">
-                        <h2 class="text-wrap">USER: {{ comp.sr1.getPlaylistData()["owner_name"] }}</h2>
-                        <h4 class="text-wrap">PLAYLIST: {{ comp.sr1.getPlaylistData()["playlist_title"] }}</h4>
-                        <p class="card-text">Confidence: {{ comp.sr1.getConfidence() }}%</p>
+                        <h2 class="text-wrap">USER: {{ comp.getDisplayData()[0]["owner_name"] }}</h2>
+                        <h4 class="text-wrap">PLAYLIST: {{ comp.getDisplayData()[0]["playlist_title"] }}</h4>
+                        <p class="card-text">Progress: {{ comp.getDisplayData()[0]["progress"] }}%</p>
                     </div>
                 </div>
             </div>
             <div class="col">
-                <div class="card {{ 'text-bg-primary' if comp.current()['rater']['idx'] == 1 else 'text-bg-secondary' }}">
+                <div class="card {{ 'text-bg-primary' if comp.current()['rater'] == 1 else 'text-bg-secondary' }}">
                     <div class="card-body">
-                        <h2 class="text-wrap">USER: {{ comp.sr2.getPlaylistData()["owner_name"] }}</h2>
-                        <h4 class="text-wrap">PLAYLIST: {{ comp.sr2.getPlaylistData()["playlist_title"] }}</h4>
-                        <p class="card-text">Confidence: {{ comp.sr2.getConfidence() }}%</p>
+                        <h2 class="text-wrap">USER: {{ comp.getDisplayData()[1]["owner_name"] }}</h2>
+                        <h4 class="text-wrap">PLAYLIST: {{ comp.getDisplayData()[1]["playlist_title"] }}</h4>
+                        <p class="card-text">Progress: {{ comp.getDisplayData()[1]["progress"] }}%</p>
                     </div>
                 </div>
             </div>
@@ -29,7 +29,7 @@
     </div>
     {% if comp.done() %}
     <div class="container my-4">
-        <div class="card text-bg-success">
+        <div class="card text-bg-primary">
             <div class="card-body">
                 <h4 class="card-title">
                     COMPLETE
@@ -37,6 +37,12 @@
                 <p class="card-text">
                     Ratings are completed. Click below to navigate to the results.
                 </p>
+                <form   method="GET"
+                        action="{{ url_for('results', comp_id=comp.id) }}">
+                    <button class="btn btn-success">
+                        View Results
+                    </button>
+                </form>
             </div>
         </div>
     </div>
@@ -44,7 +50,8 @@
     <div class="container my-4">
         <div class="card text-bg-primary">
             <div class="card-header text-center">
-                <h3>Current Rater: {{ comp.current()["rater"]["name"] }}</h3>
+                <h3>Current Rater: {{  comp.getDisplayData()[comp.current()["rater"]]["owner_name"] }}</h3>
+                <p style="color:lightgrey">A like is defined as a song that you would listen to again on your own time.</p>
             </div>
             <div class="card-body">
                 <form   method="POST"
@@ -61,7 +68,7 @@
                         <div class="col-8">
                             <div class="ratio ratio-16x9">
                                 <iframe class="d-block mx-auto"
-                                        src="https://www.youtube.com/embed/{{ comp.current()["song"] }}">
+                                        src="https://www.youtube.com/embed/{{ comp.current()['song'] }}">
                                 </iframe>
                             </div>
                         </div>

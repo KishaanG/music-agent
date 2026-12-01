@@ -14,14 +14,13 @@ from file_reading import getJSONFileFullPathname, getAudioFolderPathname
 __all__ = [ "SongFeature" ]
 
 FFMPEG_LOCATION = os.getenv("FFMPEG_LOCATION")
-MAX_WORKERS = os.cpu_count() / 4
+MAX_WORKERS = max(1, (os.cpu_count() // 4))
 
 # Post Processor for YouTube Downloading: run() will happen after each video to get Audio Features
 class GetAudioFeaturesPP(PostProcessor):
-    def __init__(self, results, data, id, downloader=None):
+    def __init__(self, results, id, downloader=None):
         super().__init__(downloader)
         self.results = results
-        self.data = data
         self.id = id
 
     def run(self, info):
@@ -31,18 +30,25 @@ class GetAudioFeaturesPP(PostProcessor):
 
         self.to_screen(f'Getting Audio Features for "{self.results["song_data"][self.id]["title"]} ({self.id})"')
         af = AudioFeatures(filepath)
-        self.data[self.id] = af
         self.results["song_data"][self.id].update(af.getFeatures())
         self.results["song_data"][self.id]["features_found"] = True
         self.to_screen(f'Extracted Audio Features for "{self.results["song_data"][self.id]["title"]} ({self.id})"')
+        del af
         
-        return [filepath], info # return list_of_files_to_delete, info_dict
+        return [], info # return list_of_files_to_delete, info_dict
 
 class SongFeature():
     def __init__(self, playlist_url):
         self._results, self._playlist_id = yf.extractPlaylistFeatures(playlist=playlist_url)
-        self._audio_data = {}
+        self._progress = {
+            "total": len(self._results["song_data"]),
+            "completed": 0,
+            "errors": 0,
+            "percentage": 0.0
+        }
+        self.errors = {}
 
+        print(f"[SongFeature] Progress ({self._progress["percentage"]:.2f}%): completed ({self._progress["completed"]}) + errors ({self._progress["errors"]}) out of ({self._progress["total"]})")
         with ThreadPoolExecutor(max_workers=MAX_WORKERS) as tpe:
             futures = { 
                 tpe.submit(
@@ -55,8 +61,17 @@ class SongFeature():
                 item = futures[f]
                 try:
                     f.result()
+                    self._progress["completed"] += 1
                 except Exception as e:
                     print(f"ERROR for {item}: {e!r}")
+                    self.errors[item] = e
+                    self._progress["errors"] += 1
+                    self._results["song_data"].pop(item, None)
+                finally:
+                    total = self._progress["total"]
+                    progress = self._progress["completed"] + self._progress["errors"]
+                    self._progress["percentage"] = (progress / total * 100)
+                    print(f"[SongFeature] Progress ({self._progress["percentage"]:.2f}%): completed ({self._progress["completed"]}) + errors ({self._progress["errors"]}) out of ({self._progress["total"]})")
 
     def getFeatures(self):
         return self._results
@@ -68,13 +83,13 @@ class SongFeature():
         with open(getJSONFileFullPathname(self._playlist_id), "w", encoding="utf-8") as file:
             json.dump(self._results, file, indent=2, ensure_ascii=False)        
 
-    def displayPlotById(self, id):
-        af = self._audio_data.get(id)
-
-        if af is None:
-            return
-
-        af.plot(title=self._results["song_data"][id]["title"])
+    def postCheckDelete(self, id):
+        folderpath = getAudioFolderPathname()
+        for filename in os.listdir(folderpath):
+            if not filename.startswith(id):
+                continue
+            filepath = os.path.join(folderpath, filename)
+            os.remove(filepath)
 
     def _download(self, url, id):
         if self._results["song_data"][id].get("features_found"):
@@ -90,11 +105,15 @@ class SongFeature():
             }]
         }
         with YoutubeDL(opts) as ydl:
-            ydl.add_post_processor(GetAudioFeaturesPP(results=self._results, data=self._audio_data, id=id), when='after_move')
+            ydl.add_post_processor(GetAudioFeaturesPP(results=self._results, id=id), when='after_move')
             ydl.download(url)
 
+        self.postCheckDelete(id)
+
 def main():
-    SongFeature(playlist_url=sys.argv[1]).exportFeaturesToJSON()
+    sf = SongFeature(playlist_url=sys.argv[1])
+    sf.exportFeaturesToJSON()
+    print(sf.errors)
 
 if __name__ == "__main__":
     main()  

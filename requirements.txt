@@ -4,7 +4,7 @@ matplotlib==3.11.2
 pyloudnorm==0.2.0
 python-dotenv==1.2.4
 requests==2.34.2
-yt-dlp[default]==2026.10.26
+yt-dlp[default]
 deno==2.9.8
 numpy==2.5.4
 scipy==1.18.1
