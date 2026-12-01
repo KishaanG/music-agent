@@ -176,7 +176,7 @@ class BayesianLogisticRegression:
 		logitVar = np.einsum("ij,jk,ik->i", X, self.postCov, X)  # x^T postCov x for every song
 		logitVar = np.maximum(logitVar, 0)
 		probs = expit(logitMean / np.sqrt(1 + np.pi * logitVar / 8))  # more uncertainty pulls p toward 0.5
-		return probs, np.sqrt(logitVar)
+		return probs, np.sqrt(logitVar) # probabilities of liking each song, and the uncertainty in those probabilities
 
 	def sampleWeights(self, rng=None):
 		if rng is None:

@@ -11,10 +11,31 @@ from audio_features import AudioFeatures
 
 from file_reading import getJSONFileFullPathname, getAudioFolderPathname
 
-__all__ = [ "SongFeature" ]
+__all__ = [ "SongFeature", "MAX_SONG_SECONDS", "isTooLong", "keepConfirmedSongs", "formatDuration" ]
 
 FFMPEG_LOCATION = os.getenv("FFMPEG_LOCATION")
 MAX_WORKERS = max(1, (os.cpu_count() // 4))
+MAX_SONG_SECONDS = 10 * 60  # longer videos may be mixes, and they use a lot of memory to analyze
+
+# Unknown or 0 length (e.g. a livestream) also counts as too long, so the user gets asked
+def isTooLong(song):
+    seconds = song.get("duration_seconds")
+    return not seconds or seconds > MAX_SONG_SECONDS
+
+def keepConfirmedSongs(song_data, keep_long_ids):
+    keep = set(keep_long_ids)
+    kept = { id: song for id, song in song_data.items() if not isTooLong(song) or id in keep }
+    dropped = [ id for id in song_data if id not in kept ]
+    return kept, dropped
+
+def formatDuration(seconds):
+    if not seconds:
+        return "unknown"
+    hours, rest = divmod(seconds, 3600)
+    minutes, secs = divmod(rest, 60)
+    if hours:
+        return f"{hours}:{minutes:02d}:{secs:02d}"
+    return f"{minutes}:{secs:02d}"
 
 # Post Processor for YouTube Downloading: run() will happen after each video to get Audio Features
 class GetAudioFeaturesPP(PostProcessor):
@@ -38,8 +59,10 @@ class GetAudioFeaturesPP(PostProcessor):
         return [], info # return list_of_files_to_delete, info_dict
 
 class SongFeature():
-    def __init__(self, playlist_url):
-        self._results, self._playlist_id = yf.extractPlaylistFeatures(playlist=playlist_url)
+    def __init__(self, playlist_url, keep_long_ids=(), metadata=None):
+        results, self._playlist_id = metadata or yf.extractPlaylistFeatures(playlist=playlist_url)
+        song_data, self.dropped = keepConfirmedSongs(results["song_data"], keep_long_ids)
+        self._results = { **results, "song_data": song_data }
         self._progress = {
             "total": len(self._results["song_data"]),
             "completed": 0,
@@ -111,8 +134,9 @@ class SongFeature():
         self.postCheckDelete(id)
 
 def main():
-    sf = SongFeature(playlist_url=sys.argv[1])
+    sf = SongFeature(playlist_url=sys.argv[1])  # the CLI can't ask, so every long song is dropped
     sf.exportFeaturesToJSON()
+    print(f"Skipped {len(sf.dropped)} videos over {MAX_SONG_SECONDS // 60} minutes or of unknown length: {sf.dropped}")
     print(sf.errors)
 
 if __name__ == "__main__":

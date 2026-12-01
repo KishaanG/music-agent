@@ -1,6 +1,7 @@
 from flask import Flask, render_template, request, redirect, url_for
 
-from extract_features import SongFeature
+import youtube_features as yf
+from extract_features import SongFeature, isTooLong, formatDuration, MAX_SONG_SECONDS
 from file_reading import playlistAlreadyAnalyzed, getFilenames, createFolders
 from song_rating import Comparison
 
@@ -12,6 +13,19 @@ createFolders()
 
 def renderIndex(**kwargs):
     return render_template("index.html", files=list(enumerate(getFilenames())), **kwargs)
+
+# The long songs the user has to confirm, in the shape the confirmation card shows them
+def describeLongSongs(song_data):
+    return [
+        {
+            "id": id,
+            "title": song.get("title"),
+            "artist": song.get("artist"),
+            "url": song.get("url"),
+            "length": formatDuration(song.get("duration_seconds"))
+        }
+        for id, song in song_data.items() if isTooLong(song)
+    ]
 
 def getComparisonFromPlaylistIDs(p1, p2):
     comp_id = Comparison.getID(p1, p2)
@@ -35,9 +49,14 @@ def indexPOST():
             return renderIndex(error=f"Playlist with id ({id}) has already been analyzed.")
         
         try:
-            sf = SongFeature(url)
+            metadata = yf.extractPlaylistFeatures(playlist=url)  # cheap: YouTube API only, no audio
+            long_songs = describeLongSongs(metadata[0]["song_data"])
+            if long_songs and request.form.get("confirmed") != "true":
+                return renderIndex(long_songs=long_songs, pending_url=url, max_minutes=MAX_SONG_SECONDS // 60)
+
+            sf = SongFeature(url, keep_long_ids=request.form.getlist("keep"), metadata=metadata)
             sf.exportFeaturesToJSON()
-            return renderIndex(complete=True)
+            return renderIndex(complete=True, skipped=len(sf.dropped))
         except Exception as e:
             return renderIndex(error=e)
 
