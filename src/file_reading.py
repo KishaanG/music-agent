@@ -18,6 +18,10 @@ RESULT_PREFIX = "comparison_results_"
 
 JSON_EXTENSION = ".json"
 
+def createFolders():
+    for path in [RESULTS_FOLDER, TEMPORARY_AUDIO_FOLDER, FEATURE_DATA_FOLDER]:
+        os.makedirs(path, exist_ok=True)
+
 def getJSONFileFullPathname(id):
     return os.path.join(FEATURE_DATA_FOLDER, f"{FEATURE_PREFIX}{id}{JSON_EXTENSION}")
 

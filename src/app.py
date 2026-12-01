@@ -1,12 +1,14 @@
 from flask import Flask, render_template, request, redirect, url_for
 
 from extract_features import SongFeature
-from file_reading import playlistAlreadyAnalyzed, getFilenames
+from file_reading import playlistAlreadyAnalyzed, getFilenames, createFolders
 from song_rating import Comparison
 
 app = Flask(__name__)
 
 YOUTUBE_URL_PREFIX = "https://www.youtube.com/playlist?list="
+
+createFolders()
 
 def renderIndex(**kwargs):
     return render_template("index.html", files=list(enumerate(getFilenames())), **kwargs)
