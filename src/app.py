@@ -100,4 +100,5 @@ def results(comp_id):
         return renderIndex(error="Comparison not found. Please select two playlists.")
     comp = comparisons[comp_id]
     data = comp.getResults()
+    comp.exportResults()
     return render_template("results.html", playlist_data=data["playlist_data"], results=enumerate(data["results"]))
