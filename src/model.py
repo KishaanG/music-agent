@@ -101,6 +101,21 @@ def buildFeatureMatrix(songs):
 	feature_names = ["bias"] + AUDIO_COLUMNS + ["log_view_count", "release_year"] + all_genres
 	return X, song_ids, feature_names
 
+# Prior mean that leans toward songs that look like the user's own playlist.
+# Only the mean moves, not the covariance, so each rating still counts as much as it would with a flat prior.
+def playlistPriorMean(X, song_ids, liked_ids, alpha=1.0):
+	if not np.isfinite(alpha) or alpha < 0:
+		raise ValueError(f"alpha must be a finite number >= 0, got {alpha}")
+	liked = set(liked_ids)
+	liked_rows = [i for i, id in enumerate(song_ids) if id in liked]
+	other_rows = [i for i, id in enumerate(song_ids) if id not in liked]
+	if not liked_rows or not other_rows:
+		return np.zeros(X.shape[1])  # nothing to compare against, so fall back to a flat prior
+
+	direction = X[liked_rows].mean(axis=0) - X[other_rows].mean(axis=0)  # how the liked songs differ from the rest
+	direction[0] = 0.0  # leave the bias alone, so it doesn't predict that every song is liked
+	return alpha * direction
+
 class BayesianLogisticRegression:
 	def __init__(self, _priorMean, _priorCov):
 		_priorMean = np.array(_priorMean, dtype=float)

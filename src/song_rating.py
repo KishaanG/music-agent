@@ -1,7 +1,9 @@
 import numpy as np
 
 from file_reading import getFeatureData, uploadResults
-from model import merge_playlists, buildFeatureMatrix, BayesianLogisticRegression
+from model import merge_playlists, buildFeatureMatrix, playlistPriorMean, BayesianLogisticRegression
+
+PRIOR_STRENGTH = 1.0  # how far the prior leans toward the rater's own playlist (0 = flat prior)
 
 class SongRating():
     # p_fd: Playlist Feature Data Object
@@ -14,7 +16,8 @@ class SongRating():
         self._X, self._song_ids, self._feature_names = buildFeatureMatrix(self.merged_playlist)
 
         d = self._X.shape[1]
-        self._model = BayesianLogisticRegression(np.zeros(d), np.eye(d))
+        prior_mean = playlistPriorMean(self._X, self._song_ids, p_fd["song_data"].keys(), PRIOR_STRENGTH)
+        self._model = BayesianLogisticRegression(prior_mean, np.eye(d))
 
         self._init_uncertainty = self._get_mean_uncertainty()
         self._songs_to_rate = [ x for x in self._song_ids if x not in list(p_fd["song_data"].keys()) ]
