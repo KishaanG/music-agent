@@ -59,7 +59,7 @@ class GetAudioFeaturesPP(PostProcessor):
         return [], info # return list_of_files_to_delete, info_dict
 
 class SongFeature():
-    def __init__(self, playlist_url, keep_long_ids=(), metadata=None):
+    def __init__(self, playlist_url, keep_long_ids=(), metadata=None, on_progress=None):
         results, self._playlist_id = metadata or yf.extractPlaylistFeatures(playlist=playlist_url)
         song_data, self.dropped = keepConfirmedSongs(results["song_data"], keep_long_ids)
         self._results = { **results, "song_data": song_data }
@@ -70,8 +70,9 @@ class SongFeature():
             "percentage": 0.0
         }
         self.errors = {}
+        self._on_progress = on_progress
 
-        print(f"[SongFeature] Progress ({self._progress["percentage"]:.2f}%): completed ({self._progress["completed"]}) + errors ({self._progress["errors"]}) out of ({self._progress["total"]})")
+        self._reportProgress()
         with ThreadPoolExecutor(max_workers=MAX_WORKERS) as tpe:
             futures = { 
                 tpe.submit(
@@ -94,7 +95,13 @@ class SongFeature():
                     total = self._progress["total"]
                     progress = self._progress["completed"] + self._progress["errors"]
                     self._progress["percentage"] = (progress / total * 100)
-                    print(f"[SongFeature] Progress ({self._progress["percentage"]:.2f}%): completed ({self._progress["completed"]}) + errors ({self._progress["errors"]}) out of ({self._progress["total"]})")
+                    self._reportProgress()
+
+    def _reportProgress(self):
+        p = self._progress
+        print(f"[SongFeature] Progress ({p["percentage"]:.2f}%): completed ({p["completed"]}) + errors ({p["errors"]}) out of ({p["total"]})")
+        if self._on_progress is not None:
+            self._on_progress(dict(p))
 
     def getFeatures(self):
         return self._results

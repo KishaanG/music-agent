@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request, redirect, url_for
+from flask import Flask, render_template, request, redirect, url_for, jsonify
 
 import youtube_features as yf
 from extract_features import SongFeature, isTooLong, formatDuration, MAX_SONG_SECONDS
@@ -27,6 +27,13 @@ def describeLongSongs(song_data):
         for id, song in song_data.items() if isTooLong(song)
     ]
 
+analysis_progress = {}
+
+def progressReporter(playlist_id, title):
+    def report(progress):
+        analysis_progress[playlist_id] = { "playlist_id": playlist_id, "title": title, **progress }
+    return report
+
 def getComparisonFromPlaylistIDs(p1, p2):
     comp_id = Comparison.getID(p1, p2)
     if comp_id not in comparisons:
@@ -54,8 +61,13 @@ def indexPOST():
             if long_songs and request.form.get("confirmed") != "true":
                 return renderIndex(long_songs=long_songs, pending_url=url, max_minutes=MAX_SONG_SECONDS // 60)
 
-            sf = SongFeature(url, keep_long_ids=request.form.getlist("keep"), metadata=metadata)
-            sf.exportFeaturesToJSON()
+            title = metadata[0]["playlist_data"].get("playlist_title")
+            try:
+                sf = SongFeature(url, keep_long_ids=request.form.getlist("keep"), metadata=metadata,
+                                 on_progress=progressReporter(id, title))
+                sf.exportFeaturesToJSON()
+            finally:
+                analysis_progress.pop(id, None)
             return renderIndex(complete=True, skipped=len(sf.dropped))
         except Exception as e:
             return renderIndex(error=e)
@@ -72,6 +84,10 @@ def indexPOST():
     if selected is not None:
         return processPlaylists(selected)
     return renderIndex(error="No playlist uploaded or selected.")
+
+@app.route("/progress", methods=["GET"])
+def progress():
+    return jsonify({ "analyses": list(analysis_progress.values()) })
 
 comparisons = {}
 

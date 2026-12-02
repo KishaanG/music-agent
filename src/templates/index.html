@@ -32,6 +32,15 @@
         </div>
         {% endif %}
     </div>
+    <div class="container my-4" id="analysis-progress" hidden>
+        <div class="card text-bg-info">
+            <div class="card-header">
+                Analyzing Playlist
+            </div>
+            <div class="card-body" id="analysis-progress-list">
+            </div>
+        </div>
+    </div>
     {% if long_songs %}
     <div class="container my-4">
         <div class="card text-bg-warning">
@@ -44,7 +53,8 @@
                     or the wrong upload. Tick the ones that are the correct song. Unticked ones will be skipped.
                 </p>
                 <form   action="{{ url_for('index') }}"
-                        method="POST">
+                        method="POST"
+                        class="analysis-form">
                     <input type="hidden" name="url" value="{{ pending_url }}">
                     <input type="hidden" name="confirmed" value="true">
                     <table  class="table table-striped w-100"
@@ -93,8 +103,9 @@
                 Please paste your Public YouTube Playlist's URL
             </div>
             <div class="card-body">
-                <form   action="{{ url_for('index') }}" 
-                        method="POST">
+                <form   action="{{ url_for('index') }}"
+                        method="POST"
+                        class="analysis-form">
                     <div class="mb-3">
                         <label  for="url" 
                                 class="form-label visually-hidden">
@@ -189,4 +200,72 @@
             </div>
         </div>
     {% endif %}
+    <script>
+        (function () {
+            const POLL_MS = 2000;
+            const box = document.getElementById("analysis-progress");
+            const list = document.getElementById("analysis-progress-list");
+            let submitted = false;
+
+            function progressRow(analysis) {
+                const percent = Math.floor(analysis.percentage);
+                const row = document.createElement("div");
+                row.className = "mb-3";
+
+                const label = document.createElement("div");
+                label.className = "mb-1";
+                label.textContent = `${analysis.title || analysis.playlist_id}: ${analysis.completed + analysis.errors} of ${analysis.total} songs`
+                    + (analysis.errors ? ` (${analysis.errors} failed)` : "");
+
+                const bar = document.createElement("div");
+                bar.className = "progress";
+                bar.style.height = "1.5rem";
+                bar.setAttribute("role", "progressbar");
+                bar.setAttribute("aria-valuenow", percent);
+                bar.setAttribute("aria-valuemin", "0");
+                bar.setAttribute("aria-valuemax", "100");
+                const fill = document.createElement("div");
+                fill.className = "progress-bar progress-bar-striped progress-bar-animated";
+                fill.style.width = `${percent}%`;
+                fill.textContent = `${percent}%`;
+                bar.appendChild(fill);
+
+                row.append(label, bar);
+                return row;
+            }
+
+            function render(analyses) {
+                if (analyses.length === 0 && !submitted) {
+                    box.hidden = true;
+                    return;
+                }
+                list.replaceChildren();
+                if (analyses.length === 0) {
+                    list.textContent = "Getting playlist info from YouTube...";
+                } else {
+                    analyses.forEach(a => list.appendChild(progressRow(a)));
+                }
+                box.hidden = false;
+            }
+
+            async function poll() {
+                try {
+                    const response = await fetch("{{ url_for('progress') }}");
+                    if (response.ok) {
+                        render((await response.json()).analyses);
+                    }
+                } catch (e) {
+                }
+            }
+
+            document.querySelectorAll("form.analysis-form").forEach(form =>
+                form.addEventListener("submit", () => {
+                    submitted = true;
+                    render([]);
+                })
+            );
+            poll();
+            setInterval(poll, POLL_MS);
+        })();
+    </script>
 {% endblock %}
