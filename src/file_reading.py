@@ -29,7 +29,7 @@ def getIDFromFilename(filename):
     return filename.removeprefix(FEATURE_PREFIX).removesuffix(JSON_EXTENSION)
 
 def getFilenames():
-    return [ getIDFromFilename(f) for f in os.listdir(FEATURE_DATA_FOLDER) if os.path.isfile(os.path.join(FEATURE_DATA_FOLDER, f)) ]
+    return [ getIDFromFilename(f) for f in os.listdir(FEATURE_DATA_FOLDER) if os.path.isfile(os.path.join(FEATURE_DATA_FOLDER, f)) and f.startswith(FEATURE_PREFIX) ]
 
 def playlistAlreadyAnalyzed(id):
     return os.path.isfile(getJSONFileFullPathname(id))

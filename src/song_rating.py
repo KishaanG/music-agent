@@ -19,10 +19,15 @@ class SongRating():
         prior_mean = playlistPriorMean(self._X, self._song_ids, p_fd["song_data"].keys(), PRIOR_STRENGTH)
         self._model = BayesianLogisticRegression(prior_mean, np.eye(d))
 
-        self._init_uncertainty = self._get_mean_uncertainty()
         self._songs_to_rate = [ x for x in self._song_ids if x not in list(p_fd["song_data"].keys()) ]
+        self._song_ratings = { x: True for x in self._song_ids if x in list(p_fd["song_data"].keys())}
         self._current_song = None
-        self._progress = 0.0
+
+        self._progress = {
+            "total": len(self._songs[1].keys()),
+            "rated": 0,
+            "percentage": 0.0
+        }
 
         self._uncertaintySampling()
 
@@ -30,7 +35,10 @@ class SongRating():
         return self._current_song
 
     def allRatingsCompleted(self):
-        return len(self._songs_to_rate) <= 0 or self._progress >= 1
+        return self._progress["total"] - self._progress["rated"] == 0
+
+    def minimumRatingsCompleted(self):
+        return self._progress["rated"] >= 30
 
     def ratingCompleted(self, id):
         return id not in self._songs_to_rate
@@ -44,6 +52,7 @@ class SongRating():
             
         self._model.update(self._X[[idx]], like)
         self._songs_to_rate.remove(self._current_song)
+        self._song_ratings[self._current_song] = like
         self._updateProgress()
         self._uncertaintySampling()
 
@@ -51,31 +60,35 @@ class SongRating():
         return self._playlist_data
     
     def getProgress(self):
-        return f"{(self._progress * 100):.2f}"
+        return self._progress
+
+    def getSongRatings(self):
+        return self._song_ratings
 
     # Progress as a number from 0 to 1, for comparing (getProgress is text for display)
     def getProgressValue(self):
         return self._progress
 
     def getFinalPredictions(self):
-        if not self.allRatingsCompleted():
+        if not self.minimumRatingsCompleted():
             return None
-        pred, _ = self._model.predict(self._X)
+        pred, std = self._model.predict(self._X)
         return {
             song_id: {
                 "artist": self.merged_playlist[song_id]["artist"], 
                 "title": self.merged_playlist[song_id]["title"], 
-                "probability": p.item()
+                "probability": p.item(),
+                "confidence": c,
+                self._playlist_data[0]["owner_name"]: self._song_ratings.get(song_id)
             } 
-            for song_id, p in zip(self._song_ids, pred)
+            for song_id, p, c in zip(self._song_ids, pred, std)
         }
 
-    def _get_mean_uncertainty(self):
-        _, std = self._model.predict(self._X)
-        return np.mean(std).item()
-
     def _updateProgress(self):
-        self._progress = 1 - (self._get_mean_uncertainty() / self._init_uncertainty)
+        total = self._progress["total"]
+        rated = total - len(self._songs_to_rate)
+        self._progress["rated"] = rated
+        self._progress["percentage"] = f"{(rated / total):.2f}"
 
     # Pick the unrated song the model is least sure about
     def _uncertaintySampling(self):
@@ -108,7 +121,7 @@ class Comparison():
         self._next()
 
     def done(self):
-        return self._sr[0].allRatingsCompleted() and self._sr[1].allRatingsCompleted()
+        return self._sr[0].minimumRatingsCompleted() and self._sr[1].minimumRatingsCompleted()
 
     def getResults(self):
         if not self.done():
@@ -123,7 +136,7 @@ class Comparison():
                 "artist": p1[id]["artist"],
                 "title": p1[id]["title"],
                 "probability": prob,
-                "percentage": f"{prob:.2f}"
+                "percentage": f"{(prob*100):.2f}"
             }
         results = sorted(
             results.items(), 
@@ -150,8 +163,7 @@ class Comparison():
     def rate(self, like):
         if type(like) is not bool:
             raise TypeError(f"rateSong(like={like}): like must be a boolean")
-        self._sr[self.getCurrentOwner()].rate(like)
-        self._current = None
+        self._sr[self.getCurrentRater()].rate(like)
         if not self.done():
             self._next()
     
@@ -160,6 +172,9 @@ class Comparison():
 
     def getCurrentOwner(self):
         return self._current["owner"]
+
+    def getCurrentRater(self):
+        return self._current["rater"]
 
     def getDisplayData(self):
         data = []
@@ -172,19 +187,19 @@ class Comparison():
     def _whosNext(self):
         for i, x in enumerate(self._sr):
             if x.allRatingsCompleted():
-                return 1 - i
-        return 0 if self._sr[0].getProgressValue() <= self._sr[1].getProgressValue() else 1
+                return i, 1-i
+        if self._current == None:
+            return 0, 1
+        return self.getCurrentRater(), self.getCurrentOwner()
 
     def _next(self):
-        if self._current is not None:
+        if self._current is not None and self._current["song"] not in self._sr[self._current["rater"]].getSongRatings():
             raise RuntimeError("Rate current song before getting next one.")
-        idx = self._whosNext()
-        # _sr[idx] models person idx's taste and offers songs from the other playlist,
-        # so person idx is both the rater and the owner of the model being trained
+        idx_o, idx_r = self._whosNext()
         self._current = {
-            "owner": idx,
-            "rater": idx,
-            "song": self._sr[idx].current()
+            "owner": idx_o,
+            "rater": idx_r,
+            "song": self._sr[idx_r].current()
         }
 
 if __name__ == "__main__":

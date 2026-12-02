@@ -14,7 +14,7 @@
                 #
             </th>
             <th scope="col"
-                class="w-25 text-center">
+                class="w-25">
                 Artist
             </th>
             <th scope="col" 
@@ -28,19 +28,19 @@
         </tr>
     </thead>
     <tbody>
-        {% for i, data in results %}
+        {% for i, (song_id, data) in results %}
         <tr>
             <th scope="row"
-                class="text-center">
+                class="text-center w-25">
                 {{ i }}
             </th>
-            <td>
+            <td class="w-25">
                 {{ data["artist"] }}
             </td>
-            <td>
+            <td class="w-25">
                 {{ data["title"] }}
             </td>
-            <td>
+            <td class="text-center w-25">
                 {{ data["percentage"] }}
             </td>
         </tr>
