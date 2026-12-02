@@ -192,9 +192,7 @@ class Comparison():
     def _next(self):
         if self._current is not None and self._current["song"] not in self._sr[self._current["rater"]].getSongRatings():
             raise RuntimeError("Rate current song before getting next one.")
-        idx = self._whosNext()
-        # _sr[idx] models person idx's taste and offers songs from the other playlist,
-        # so person idx is both the rater and the owner of the model being trained
+        idx_o, idx_r = self._whosNext()
         self._current = {
             "owner": idx_o,
             "rater": idx_r,
