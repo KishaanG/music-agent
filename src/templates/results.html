@@ -1,50 +1,67 @@
 {% extends "base.html" %}
 
 {% block title %}
-    {{ super() }} - Home
+    {{ super() }} - Combined Playlist
 {% endblock %}
 
 {% block content %}
-    <table  class="table table-striped w-100" 
-        style="table-layout: fixed; color: black;">
-    <thead>
-        <tr>
-            <th scope="col"
-                class="w-25 text-center">
-                #
-            </th>
-            <th scope="col"
-                class="w-25">
-                Artist
-            </th>
-            <th scope="col" 
-                class="w-25">
-                Song Title
-            </th>
-            <th scope="col" 
-                class="w-25 text-center">
-                Rating %
-            </th>
-        </tr>
-    </thead>
-    <tbody>
-        {% for i, (song_id, data) in results %}
-        <tr>
-            <th scope="row"
-                class="text-center w-25">
-                {{ i }}
-            </th>
-            <td class="w-25">
-                {{ data["artist"] }}
-            </td>
-            <td class="w-25">
-                {{ data["title"] }}
-            </td>
-            <td class="text-center w-25">
-                {{ data["percentage"] }}
-            </td>
-        </tr>
-        {% endfor %}
-    </tbody>
-</table>
+    <div class="container my-4">
+        <div class="card text-bg-primary mb-3">
+            <div class="card-body">
+                <h3 class="card-title">{{ names[0] }} + {{ names[1] }}: {{ size }} songs</h3>
+                <div class="btn-group mb-3" role="group" aria-label="Playlist mix">
+                    <a class="btn {{ 'btn-light' if mode == 'best' else 'btn-outline-light' }}" href="{{ url_for('results', comp_id=comp.id, size=size, mode='best') }}">Best for both</a>
+                    <a class="btn {{ 'btn-light' if mode == 'balanced' else 'btn-outline-light' }}" href="{{ url_for('results', comp_id=comp.id, size=size, mode='balanced') }}">Half and half</a>
+                </div>
+                <p class="card-text mb-2">
+                    {% if mode == 'balanced' %}Half the songs come from each playlist.{% else %}The songs you're both most likely to enjoy, from either playlist.{% endif %}
+                    Songs you both own come first, then songs the other person rated as a like, then the model's best guesses. Anything either of you disliked is left out.
+                </p>
+                <form method="GET" class="d-flex flex-wrap gap-2 align-items-center mb-3">
+                    <label for="size">Playlist size</label>
+                    <input class="form-control" style="width: 7rem;" type="number" id="size" name="size" min="1" max="{{ limit }}" value="{{ size }}">
+                    <input type="hidden" name="mode" value="{{ mode }}">
+                    <button type="submit" class="btn btn-light">Update</button>
+                    <span class="small">Up to {{ limit }} songs: twice the ratings of whoever rated fewer. Rate more to unlock bigger playlists.</span>
+                </form>
+                {% if size > default_size %}
+                <div class="alert alert-warning mb-3">Bigger playlists reach further into the model's guesses, so confidence drops toward the end.</div>
+                {% endif %}
+                {% for link in links %}
+                <a class="btn btn-success me-2" href="{{ link }}" target="_blank" rel="noopener noreferrer">
+                    Open on YouTube{% if links|length > 1 %} (part {{ loop.index }}){% endif %}
+                </a>
+                {% endfor %}
+            </div>
+        </div>
+        <table class="table table-striped w-100" style="table-layout: fixed; color: black;">
+            <thead>
+                <tr>
+                    <th scope="col" class="text-center" style="width: 8%;">#</th>
+                    <th scope="col">Artist</th>
+                    <th scope="col">Song Title</th>
+                    <th scope="col" class="text-center" style="width: 18%;">Why it's here</th>
+                    <th scope="col" class="text-center" style="width: 12%;">Chance</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for song in songs %}
+                {% if guess_from is not none and loop.index0 == guess_from %}
+                <tr class="table-warning">
+                    <td colspan="5" class="text-center">Songs below here are more of a guess (under 50% chance).</td>
+                </tr>
+                {% endif %}
+                <tr class="playlist-row">
+                    <th scope="row" class="text-center">{{ loop.index }}</th>
+                    <td class="text-break">{{ song.artist }}</td>
+                    <td class="text-break">{{ song.title }}</td>
+                    <td class="text-center">
+                        {% if song.status == "shared" %}You both own it{% elif song.status == "liked" %}Rated a like{% else %}Predicted{% endif %}
+                    </td>
+                    <td class="text-center">{{ "%.0f"|format(song.chance * 100) }}%</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
 {% endblock %}

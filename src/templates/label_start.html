@@ -35,7 +35,7 @@
                         <label for="own_playlist" class="form-label">Your own playlist (used for the prior)</label>
                         <select class="form-select" id="own_playlist" name="own_playlist" required>
                             {% for file in files %}
-                            <option value="{{ file }}">{{ file }}</option>
+                            <option value="{{ file }}">{{ playlist_names.get(file, file) }}</option>
                             {% endfor %}
                         </select>
                     </div>
@@ -43,7 +43,7 @@
                         <label for="pool_playlist" class="form-label">Playlist to rate</label>
                         <select class="form-select" id="pool_playlist" name="pool_playlist" required>
                             {% for file in files %}
-                            <option value="{{ file }}" {% if loop.last %}selected{% endif %}>{{ file }}</option>
+                            <option value="{{ file }}" {% if loop.last %}selected{% endif %}>{{ playlist_names.get(file, file) }}</option>
                             {% endfor %}
                         </select>
                     </div>

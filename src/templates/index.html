@@ -193,7 +193,7 @@
                                     </th>
                                     <th scope="col" 
                                         class="w-50">
-                                        Playlist ID
+                                        Playlist
                                     </th>
                                     <th scope="col" 
                                         class="w-25 text-center">
@@ -209,7 +209,8 @@
                                         {{ i }}
                                     </th>
                                     <td class="text-break">
-                                        {{ file }}
+                                        {{ playlist_names.get(file, file) }}
+                                        <div class="small text-muted">{{ file }}</div>
                                     </td>
                                     <td class="text-center">
                                         <input  class="form-check-input"

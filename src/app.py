@@ -5,10 +5,11 @@ from flask import Flask, render_template, request, redirect, url_for, jsonify, s
 
 import youtube_features as yf
 from extract_features import SongFeature, isTooLong, formatDuration, MAX_SONG_SECONDS
-from file_reading import playlistAlreadyAnalyzed, getFilenames, createFolders, getFeatureData
+from file_reading import playlistAlreadyAnalyzed, getFilenames, createFolders, getFeatureData, getPlaylistNames
 from song_rating import Comparison
 import labeling
 import profiles
+import combined_playlist
 
 app = Flask(__name__)
 
@@ -17,7 +18,7 @@ YOUTUBE_URL_PREFIX = "https://www.youtube.com/playlist?list="
 createFolders()
 
 def renderIndex(**kwargs):
-    return render_template("index.html", files=list(enumerate(getFilenames())), **kwargs)
+    return render_template("index.html", files=list(enumerate(getFilenames())), playlist_names=getPlaylistNames(), **kwargs)
 
 # The long songs the user has to confirm, in the shape the confirmation card shows them
 def describeLongSongs(song_data):
@@ -209,14 +210,23 @@ def compareAudio(comp_id, video_id):
 
 @app.route("/results/<comp_id>", methods=["GET"])
 def results(comp_id):
-    if comp_id not in comparisons:
-        return renderIndex(error="Comparison not found. Please select two playlists.")
-    comp = comparisons[comp_id]
-    data = comp.getResults()
+    comp = comparisons.get(comp_id)
+    if comp is None:
+        return renderIndex(error=COMPARISON_NOT_FOUND)
+    if not comp.done():
+        return redirect(url_for("compare", comp_id=comp_id))
+    ranked = combined_playlist.rankedSongs(*comp.playlistCandidates())
+    display = comp.getDisplayData()
+    size, limit = combined_playlist.chooseSize(request.args.get("size"), [d["progress"]["rated"] for d in display], len(ranked))
+    mode = combined_playlist.chooseMode(request.args.get("mode"))
+    songs = combined_playlist.pickPlaylist(ranked, size, mode)
     comp.exportResults()
-    return render_template("results.html", playlist_data=data["playlist_data"], results=enumerate(data["results"]))
+    return render_template("results.html", comp=comp, songs=songs, size=size, limit=limit, mode=mode,
+                           names=[d["rater_name"] for d in display], guess_from=combined_playlist.firstGuessIndex(songs),
+                           links=combined_playlist.youtubeLinks(songs), default_size=combined_playlist.DEFAULT_SIZE)
+
 def renderLabelStart(error=None, status=200):
-    return render_template("label_start.html", files=getFilenames(), error=error), status
+    return render_template("label_start.html", files=getFilenames(), playlist_names=getPlaylistNames(), error=error), status
 
 def labelStartError(person, own, pool):
     if not labeling.isValidPersonName(person):

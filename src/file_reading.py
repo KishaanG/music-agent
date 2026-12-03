@@ -33,6 +33,17 @@ def getIDFromFilename(filename):
 def getFilenames():
     return [ getIDFromFilename(f) for f in os.listdir(FEATURE_DATA_FOLDER) if os.path.isfile(os.path.join(FEATURE_DATA_FOLDER, f)) and f.startswith(FEATURE_PREFIX) ]
 
+def playlistDisplayName(playlist_id):
+    try:
+        data = getFeatureData(playlist_id)["playlist_data"]
+    except (OSError, ValueError, KeyError):
+        return playlist_id
+    title, owner = data.get("playlist_title") or playlist_id, data.get("owner_name")
+    return f"{title} ({owner})" if owner and owner != title else title
+
+def getPlaylistNames():
+    return { playlist_id: playlistDisplayName(playlist_id) for playlist_id in getFilenames() }
+
 def playlistAlreadyAnalyzed(id):
     return os.path.isfile(getJSONFileFullPathname(id))
 

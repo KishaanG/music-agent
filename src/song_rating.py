@@ -192,6 +192,12 @@ class Comparison():
             "results": results
         }
 
+    def playlistCandidates(self):
+        merged = self._sr[0].merged_playlist
+        ratings = [sr.getSongRatings() for sr in self._sr]
+        predictions = [sr.getFinalPredictions() or {} for sr in self._sr]
+        return merged, ratings, predictions
+
     def exportResults(self):
         uploadResults(self.getResults(), self.id)
 
