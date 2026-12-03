@@ -32,6 +32,43 @@
         </div>
         {% endif %}
     </div>
+    {% if name_step %}
+    <div class="container my-4">
+        <div class="card text-bg-primary">
+            <div class="card-header">
+                Who is rating?
+            </div>
+            <div class="card-body">
+                <p class="card-text">
+                    Type a name for each playlist's owner. Their ratings are saved under this name and used again in later comparisons.
+                </p>
+                <form   action="{{ url_for('index') }}"
+                        method="POST">
+                    {% for entry in name_step %}
+                    <input type="hidden" name="selected" value="{{ entry.playlist_id }}">
+                    <div class="mb-3">
+                        <label  for="name_{{ loop.index0 }}"
+                                class="form-label">
+                            Owner of {{ entry.title or entry.playlist_id }}
+                        </label>
+                        <input  class="form-control"
+                                type="text"
+                                id="name_{{ loop.index0 }}"
+                                name="name_{{ loop.index0 }}"
+                                value="{{ entry.suggested }}"
+                                maxlength="40"
+                                required>
+                    </div>
+                    {% endfor %}
+                    <button type="submit"
+                            class="btn btn-success">
+                        Start Comparison
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% endif %}
     <div class="container my-4" id="analysis-progress" hidden>
         <div class="card text-bg-info">
             <div class="card-header">

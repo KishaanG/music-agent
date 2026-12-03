@@ -1,4 +1,3 @@
-import json
 import logging
 import os
 import random
@@ -8,7 +7,8 @@ from concurrent.futures import ThreadPoolExecutor, wait
 
 from yt_dlp import YoutubeDL
 
-from file_reading import LABELS_FOLDER, TEMPORARY_AUDIO_FOLDER
+import profiles
+from file_reading import TEMPORARY_AUDIO_FOLDER
 
 SNIPPET_FOLDER = os.path.join(TEMPORARY_AUDIO_FOLDER, "snippets")
 VIDEO_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{11}$")
@@ -24,40 +24,10 @@ _lock = threading.Lock()
 SNIPPET_SECONDS = 30
 SNIPPET_START_FRACTION = 0.35
 DEFAULT_SNIPPET_START = 30
-PERSON_PATTERN = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
 
 
 def isValidPersonName(name):
-    return isinstance(name, str) and bool(PERSON_PATTERN.match(name))
-
-
-def labelPath(person):
-    return os.path.join(LABELS_FOLDER, f"{person}.json")
-
-
-def newLabels(person, own_playlist, pool_playlist):
-    return {"person": person, "own_playlist": own_playlist, "pool_playlist": pool_playlist, "ratings": {}}
-
-
-def readLabels(person):
-    path = labelPath(person)
-    if not os.path.isfile(path):
-        return None
-    with open(path, "r", encoding="utf-8") as file:
-        return json.load(file)
-
-
-def writeLabels(labels):
-    os.makedirs(LABELS_FOLDER, exist_ok=True)
-    path = labelPath(labels["person"])
-    temp_path = f"{path}.tmp"
-    with open(temp_path, "w", encoding="utf-8") as file:
-        json.dump(labels, file, indent=2, ensure_ascii=False)
-    os.replace(temp_path, path)
-
-
-def withRating(labels, song_id, like):
-    return {**labels, "ratings": {**labels["ratings"], song_id: bool(like)}}
+    return profiles.isValidName(name)
 
 
 def ratingQueue(person, pool_playlist, pool_songs, own_songs):

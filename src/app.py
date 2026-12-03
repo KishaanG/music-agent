@@ -8,6 +8,7 @@ from extract_features import SongFeature, isTooLong, formatDuration, MAX_SONG_SE
 from file_reading import playlistAlreadyAnalyzed, getFilenames, createFolders, getFeatureData
 from song_rating import Comparison
 import labeling
+import profiles
 
 app = Flask(__name__)
 
@@ -38,12 +39,30 @@ def progressReporter(playlist_id, title):
         analysis_progress[playlist_id] = { "playlist_id": playlist_id, "title": title, **progress }
     return report
 
-def getComparisonFromPlaylistIDs(p1, p2):
-    comp_id = Comparison.getID(p1, p2)
+def getComparisonFromPlaylistIDs(p1, p2, name1=None, name2=None):
+    comp_id = Comparison.getID(p1, p2, name1, name2)
     if comp_id not in comparisons:
-        comp = Comparison(p1, p2)
+        comp = Comparison(p1, p2, name1, name2)
         comparisons[comp_id] = comp
     return comp_id
+
+RATER_NAME_ERROR = "Use a name with only letters, numbers, - or _ (up to 40 characters)."
+SAME_RATER_NAME_ERROR = "Use two different names."
+
+def renderNameStep(playlists, names=None, error=None):
+    name_step = []
+    for i, playlist_id in enumerate(playlists):
+        playlist_data = getFeatureData(playlist_id)["playlist_data"]
+        suggested = names[i] if names else profiles.suggestName(playlist_data.get("owner_name"))
+        name_step.append({ "playlist_id": playlist_id, "title": playlist_data.get("playlist_title"), "suggested": suggested })
+    return renderIndex(name_step=name_step, error=error)
+
+def raterNamesError(names):
+    if not all(profiles.isValidName(name) for name in names):
+        return RATER_NAME_ERROR
+    if names[0].lower() == names[1].lower():
+        return SAME_RATER_NAME_ERROR
+    return None
 
 @app.route("/", methods=["GET"])
 def index():
@@ -79,7 +98,15 @@ def indexPOST():
     def processPlaylists(playlists):
         if len(playlists) != 2:
             return renderIndex(error=f"You must choose exactly 2 playlists. You chose {len(playlists)}.")
-        return redirect(url_for("compare", comp_id=getComparisonFromPlaylistIDs(playlists[0], playlists[1])))
+        if not set(playlists) <= set(getFilenames()):
+            return renderIndex(error="Pick playlists from the list: one of these is not analyzed yet.")
+        if "name_0" not in request.form:
+            return renderNameStep(playlists)
+        names = [(request.form.get(f"name_{i}") or "").strip() for i in range(2)]
+        error = raterNamesError(names)
+        if error:
+            return renderNameStep(playlists, names, error)
+        return redirect(url_for("compare", comp_id=getComparisonFromPlaylistIDs(*playlists, *names)))
 
     url = request.form.get("url")
     if url is not None:
@@ -95,24 +122,90 @@ def progress():
 
 comparisons = {}
 
+COMPARISON_NOT_FOUND = "Comparison not found. Please select two playlists."
+
+def describeCompareSong(comp):
+    song = comp.currentSongData()
+    if song is None:
+        return None
+    song_id = comp.current()["song"]
+    start, end = labeling.snippetWindow(song.get("duration_seconds"))
+    return {
+        "id": song_id,
+        "title": song.get("title"),
+        "artist": song.get("artist"),
+        "audio_url": f"{url_for('compareAudio', comp_id=comp.id, video_id=song_id)}#t={start},{end}",
+        "youtube_url": f"https://www.youtube.com/watch?v={song_id}&t={start}s",
+    }
+
+def compareSnapshot(comp):
+    song = describeCompareSong(comp)
+    if song:
+        prefetchIfValid(song["id"])
+    current = comp.current()
+    display = comp.getDisplayData()
+    return {
+        "song": song,
+        "rater": current["rater"] if current else None,
+        "rater_name": display[current["rater"]]["rater_name"] if current else None,
+        "progress": [entry["progress"] for entry in display],
+        "done": comp.done(),
+    }
+
+def readCompareRating(body):
+    if body is not None:
+        return body.get("song_id"), body.get("like")
+    return request.form.get("song_id"), {"true": True, "false": False}.get(request.form.get("like"))
+
+def compareRatingError(comp, song_id, like):
+    if not isinstance(like, bool):
+        return "Like must be true or false.", 400
+    current = comp.current()
+    if current is None or song_id != current["song"]:
+        return "That song is no longer the one being rated.", 409
+    return None
+
+def compareFailure(wants_json, message, status):
+    if wants_json:
+        return jsonify({ "error": message }), status
+    return message, status
+
 @app.route("/compare/<comp_id>", methods=["GET"])
 def compare(comp_id):
-    if comp_id not in comparisons:
-        return renderIndex(error="Comparison not found. Please select two playlists.")
-    comp = comparisons[comp_id]
-    return render_template("compare.html", comp=comp)
+    comp = comparisons.get(comp_id)
+    if comp is None:
+        return renderIndex(error=COMPARISON_NOT_FOUND)
+    return render_template("compare.html", comp=comp, song=compareSnapshot(comp)["song"])
 
 @app.route("/compare/<comp_id>/rate", methods=["POST"])
 def rate(comp_id):
+    body = request.get_json(silent=True)
+    wants_json = body is not None
     comp = comparisons.get(comp_id)
     if comp is None:
-        return renderIndex(error="Comparison not found. Please select two playlists.")
-    like = request.form.get("like") == "true"
+        return compareFailure(wants_json, COMPARISON_NOT_FOUND, 404)
+    song_id, like = readCompareRating(body)
+    error = compareRatingError(comp, song_id, like)
+    if error:
+        return compareFailure(wants_json, *error)
     try:
         comp.rate(like)
-    except Exception as e:
-        renderIndex(error=e)
+    except Exception:
+        logging.getLogger(__name__).exception("Rating failed in comparison %s", comp_id)
+        return compareFailure(wants_json, "Could not save that rating.", 500)
+    if labeling.isValidVideoId(song_id):
+        labeling.removeSnippet(song_id)
+    if wants_json:
+        return jsonify(compareSnapshot(comp))
     return redirect(url_for("compare", comp_id=comp_id))
+
+@app.route("/compare/<comp_id>/audio/<video_id>", methods=["GET"])
+def compareAudio(comp_id, video_id):
+    comp = comparisons.get(comp_id)
+    current = comp.current() if comp else None
+    if current is None or video_id != current["song"] or not labeling.isValidVideoId(video_id):
+        abort(404)
+    return serveSnippet(video_id)
 
 @app.route("/results/<comp_id>", methods=["GET"])
 def results(comp_id):
@@ -133,39 +226,36 @@ def labelStartError(person, own, pool):
         return "Pick playlists from the list: one of these is not analyzed yet."
     if own == pool:
         return "Pick two different playlists: your own and the one to rate."
-    existing = labeling.readLabels(person)
-    if existing and (existing["own_playlist"], existing["pool_playlist"]) != (own, pool):
-        return f"{person} is already labeling {existing['pool_playlist']}. Use another name for different playlists."
     return None
 
 AUDIO_MIMETYPES = { ".m4a": "audio/mp4", ".mp4": "audio/mp4", ".webm": "audio/webm", ".opus": "audio/ogg", ".ogg": "audio/ogg", ".mp3": "audio/mpeg" }
 MISSING_PLAYLIST_ERROR = "A playlist in this session is missing. Analyze it again first."
 
-def labelState(person):
-    labels = labeling.readLabels(person) if labeling.isValidPersonName(person) else None
-    if labels is None:
+def labelState(person, pool):
+    profile = profiles.readProfile(person) if labeling.isValidPersonName(person) else None
+    if profile is None or pool not in profile["label_sessions"]:
         return None
-    own = getFeatureData(labels["own_playlist"])["song_data"]
-    pool = getFeatureData(labels["pool_playlist"])["song_data"]
-    return labels, pool, labeling.ratingQueue(person, labels["pool_playlist"], pool, own)
+    own_songs = getFeatureData(profile["label_sessions"][pool])["song_data"]
+    pool_songs = getFeatureData(pool)["song_data"]
+    return profile, pool_songs, labeling.ratingQueue(person, pool, pool_songs, own_songs)
 
 # Returns (state, None) for a valid session, or (None, error page) when it can't be opened
-def openLabelSession(person):
+def openLabelSession(person, pool):
     try:
-        state = labelState(person)
+        state = labelState(person, pool)
     except FileNotFoundError:
         return None, renderLabelStart(MISSING_PLAYLIST_ERROR, 404)
     if state is None:
-        return None, renderLabelStart(f"No labeling session called {person}. Start one below.", 404)
+        return None, renderLabelStart(f"No labeling session for {person} on {pool}. Start one below.", 404)
     return state, None
 
-def describeSnippet(person, song_id, song):
+def describeSnippet(person, pool, song_id, song):
     start, end = labeling.snippetWindow(song.get("duration_seconds"))
     return {
         "id": song_id,
         "title": song.get("title"),
         "artist": song.get("artist"),
-        "audio_url": f"{url_for('labelAudio', person=person, video_id=song_id)}#t={start},{end}",
+        "audio_url": f"{url_for('labelAudio', person=person, pool=pool, video_id=song_id)}#t={start},{end}",
         "youtube_url": f"https://www.youtube.com/watch?v={song_id}&t={start}s",
     }
 
@@ -174,24 +264,23 @@ def prefetchIfValid(video_id):
         labeling.prefetchSnippet(video_id)
 
 # What the rating page shows next; also starts downloading this song and the one after it
-def labelSnapshot(person, labels, pool, queue):
-    song_id = labeling.nextSong(queue, labels["ratings"])
+def labelSnapshot(person, pool, profile, pool_songs, queue):
+    rated = profiles.ratedSongs(profile)
+    song_id = labeling.nextSong(queue, rated)
     if song_id:
         prefetchIfValid(song_id)
-        prefetchIfValid(labeling.nextSong(queue, { **labels["ratings"], song_id: True }))
+        prefetchIfValid(labeling.nextSong(queue, { **rated, song_id: True }))
     return {
-        "song": describeSnippet(person, song_id, pool[song_id]) if song_id else None,
-        "rated": sum(1 for id in queue if id in labels["ratings"]),
+        "song": describeSnippet(person, pool, song_id, pool_songs[song_id]) if song_id else None,
+        "rated": sum(1 for id in queue if id in rated),
         "total": len(queue),
     }
 
-def saveRating(labels, song_id, like):
-    if song_id not in labels["ratings"]:
-        labels = labeling.withRating(labels, song_id, like)
-        labeling.writeLabels(labels)
+def saveRating(person, pool, song_id, like):
+    profile = profiles.addRating(person, song_id, like, pool, "label")
     if labeling.isValidVideoId(song_id):
         labeling.removeSnippet(song_id)
-    return labels
+    return profile
 
 @app.route("/label", methods=["GET"])
 def labelStart():
@@ -204,47 +293,49 @@ def labelStartPOST():
     error = labelStartError(person, own, pool)
     if error:
         return renderLabelStart(error, 400)
-    if labeling.readLabels(person) is None:
-        labeling.writeLabels(labeling.newLabels(person, own, pool))
-    return redirect(url_for("labelSongs", person=person))
+    profiles.addLabelSession(person, pool, own)
+    return redirect(url_for("labelSongs", person=person, pool=pool))
 
-@app.route("/label/<person>", methods=["GET"])
-def labelSongs(person):
-    state, error_page = openLabelSession(person)
+@app.route("/label/<person>/<pool>", methods=["GET"])
+def labelSongs(person, pool):
+    state, error_page = openLabelSession(person, pool)
     if error_page:
         return error_page
-    return render_template("label.html", person=person, **labelSnapshot(person, *state))
+    return render_template("label.html", person=person, pool=pool, **labelSnapshot(person, pool, *state))
 
-@app.route("/label/<person>", methods=["POST"])
-def labelSongsPOST(person):
-    state, error_page = openLabelSession(person)
+@app.route("/label/<person>/<pool>", methods=["POST"])
+def labelSongsPOST(person, pool):
+    state, error_page = openLabelSession(person, pool)
     if error_page:
         return error_page
-    labels, _, queue = state
+    _, _, queue = state
     song_id, like = request.form.get("song_id"), request.form.get("like")
     if song_id not in queue or like not in ("true", "false"):
         return "Unknown song or rating.", 400
-    saveRating(labels, song_id, like == "true")
-    return redirect(url_for("labelSongs", person=person))
+    saveRating(person, pool, song_id, like == "true")
+    return redirect(url_for("labelSongs", person=person, pool=pool))
 
-@app.route("/label/<person>/rate", methods=["POST"])
-def labelRate(person):
-    state, error_page = openLabelSession(person)
+@app.route("/label/<person>/<pool>/rate", methods=["POST"])
+def labelRate(person, pool):
+    state, error_page = openLabelSession(person, pool)
     if error_page:
         return jsonify({ "error": "No labeling session." }), 404
-    labels, pool, queue = state
+    _, pool_songs, queue = state
     body = request.get_json(silent=True) or {}
     song_id, like = body.get("song_id"), body.get("like")
     if song_id not in queue or not isinstance(like, bool):
         return jsonify({ "error": "Unknown song or rating." }), 400
-    labels = saveRating(labels, song_id, like)
-    return jsonify(labelSnapshot(person, labels, pool, queue))
+    profile = saveRating(person, pool, song_id, like)
+    return jsonify(labelSnapshot(person, pool, profile, pool_songs, queue))
 
-@app.route("/label/<person>/audio/<video_id>", methods=["GET"])
-def labelAudio(person, video_id):
-    state, _ = openLabelSession(person)
+@app.route("/label/<person>/<pool>/audio/<video_id>", methods=["GET"])
+def labelAudio(person, pool, video_id):
+    state, _ = openLabelSession(person, pool)
     if state is None or video_id not in state[2] or not labeling.isValidVideoId(video_id):
         abort(404)
+    return serveSnippet(video_id)
+
+def serveSnippet(video_id):
     try:
         path = labeling.ensureSnippet(video_id)
     except Exception as error:

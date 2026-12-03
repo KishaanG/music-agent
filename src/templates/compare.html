@@ -1,89 +1,144 @@
 {% extends "base.html" %}
 
 {% block title %}
-    {{ super() }} - Home
+    {{ super() }} - Compare
 {% endblock %}
 
 {% block content %}
+    {% set display = comp.getDisplayData() %}
+    {% set current = comp.current() %}
     <div class="container my-4">
         <div class="row">
+            {% for i in [0, 1] %}
             <div class="col">
-                <div class="card {{ 'text-bg-primary' if comp.current()['rater'] == 0 else 'text-bg-secondary' }}">
+                <div class="card {{ 'text-bg-primary' if current and current['rater'] == i else 'text-bg-secondary' }}" id="card-{{ i }}">
                     <div class="card-body">
-                        <h2 class="text-wrap">USER: {{ comp.getDisplayData()[0]["owner_name"] }}</h2>
-                        <h4 class="text-wrap">PLAYLIST: {{ comp.getDisplayData()[1]["playlist_title"] }}</h4>
-                        <p class="card-text">Progress: {{ comp.getDisplayData()[0]["progress"]["rated"] }} / {{ comp.getDisplayData()[0]["progress"]["total"] }} ({{ comp.getDisplayData()[0]["progress"]["percentage"] }}%)</p>
+                        <h2 class="text-wrap">USER: {{ display[i]["rater_name"] }}</h2>
+                        <h4 class="text-wrap">PLAYLIST: {{ display[1 - i]["playlist_title"] }}</h4>
+                        <p class="card-text">Progress: <span id="progress-{{ i }}">{{ display[i]["progress"]["rated"] }} / {{ display[i]["progress"]["total"] }}</span></p>
                     </div>
                 </div>
             </div>
-            <div class="col">
-                <div class="card {{ 'text-bg-primary' if comp.current()['rater'] == 1 else 'text-bg-secondary' }}">
-                    <div class="card-body">
-                        <h2 class="text-wrap">USER: {{ comp.getDisplayData()[1]["owner_name"] }}</h2>
-                        <h4 class="text-wrap">PLAYLIST: {{ comp.getDisplayData()[0]["playlist_title"] }}</h4>
-                        <p class="card-text">Progress: {{ comp.getDisplayData()[1]["progress"]["rated"] }} / {{ comp.getDisplayData()[1]["progress"]["total"] }} ({{ comp.getDisplayData()[1]["progress"]["percentage"] }}%)</p>
-                    </div>
-                </div>
-            </div>
+            {% endfor %}
         </div>
     </div>
+    {% if song %}
     <div class="container my-4">
         <div class="card text-bg-primary">
             <div class="card-header text-center">
-                <h3>Current Rater: {{  comp.getDisplayData()[comp.current()["rater"]]["owner_name"] }}</h3>
+                <h3>Current Rater: <span id="rater-name">{{ display[current["rater"]]["rater_name"] }}</span></h3>
                 <p style="color:lightgrey">A like is defined as a song that you would listen to again on your own time.</p>
                 <p style="color:lightgrey">Each user must rate at least 30 songs to get results.</p>
             </div>
             <div class="card-body">
-                <form   method="POST"
-                        action="{{ url_for('rate', comp_id=comp.id)}}">
-                    <div class="row g-2 align-items-stretch">
-                        <div class="col-2">
-                            <button class="btn btn-danger w-100 h-100"
-                                    name="like"
-                                    value="false">
-                                Dislike
-                            </button>
-                        </div>
-
-                        <div class="col-8">
-                            <div class="ratio ratio-16x9">
-                                <iframe class="d-block mx-auto"
-                                        src="https://www.youtube.com/embed/{{ comp.current()['song'] }}">
-                                </iframe>
-                            </div>
-                        </div>
-
-                        <div class="col-2">
-                            <button class="btn btn-success w-100 h-100"
-                                    name="like"
-                                    value="true">
-                                Like
-                            </button>
-                        </div>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-    {% if comp.done() %}
-    <div class="container my-4">
-        <div class="card text-bg-primary">
-            <div class="card-body">
-                <h4 class="card-title">
-                    COMPLETE
-                </h4>
-                <p class="card-text">
-                    Ratings are completed. You can still rate more songs to add to your current music taste profile. Click below to navigate to the results.
-                </p>
-                <form   method="GET"
-                        action="{{ url_for('results', comp_id=comp.id) }}">
-                    <button class="btn btn-success">
-                        View Results
+                <div class="text-break mb-2">
+                    <span id="song-title">{{ song.title }}</span>
+                    <span class="opacity-75" id="song-artist">by {{ song.artist }}</span>
+                </div>
+                <audio id="player" class="w-100 mb-2" controls autoplay preload="auto" src="{{ song.audio_url }}"></audio>
+                <p class="small mb-3" id="player-status" aria-live="polite">Loading the snippet...</p>
+                <form action="{{ url_for('rate', comp_id=comp.id) }}" method="POST" class="d-flex gap-3" id="rate-form">
+                    <input type="hidden" name="song_id" id="song-id" value="{{ song.id }}">
+                    <button type="submit" name="like" value="false" class="btn btn-danger btn-lg flex-fill">
+                        Dislike (N)
+                    </button>
+                    <button type="submit" name="like" value="true" class="btn btn-success btn-lg flex-fill">
+                        Like (Y)
                     </button>
                 </form>
+                <a class="link-light small d-inline-block mt-3" id="youtube-link" href="{{ song.youtube_url }}"
+                   target="_blank" rel="noopener noreferrer">Open on YouTube</a>
             </div>
         </div>
     </div>
+    <script>
+        (function () {
+            const RATE_URL = {{ url_for('rate', comp_id=comp.id)|tojson }};
+            const player = document.getElementById("player");
+            const status = document.getElementById("player-status");
+            const form = document.getElementById("rate-form");
+            let currentId = {{ song.id|tojson }};
+            let saving = false;
+
+            function setStatus(text) { status.textContent = text; }
+
+            function play() {
+                player.play().catch(() => setStatus("Press play to hear the snippet (your browser blocked autoplay)."));
+            }
+
+            function showProgress(state) {
+                state.progress.forEach((progress, i) => {
+                    document.getElementById(`progress-${i}`).textContent = `${progress.rated} / ${progress.total}`;
+                    const card = document.getElementById(`card-${i}`);
+                    card.classList.toggle("text-bg-primary", state.rater === i);
+                    card.classList.toggle("text-bg-secondary", state.rater !== i);
+                });
+            }
+
+            function showState(state) {
+                if (!state.song) { location.reload(); return; }
+                currentId = state.song.id;
+                document.getElementById("song-id").value = state.song.id;
+                document.getElementById("song-title").textContent = state.song.title;
+                document.getElementById("song-artist").textContent = "by " + state.song.artist;
+                document.getElementById("youtube-link").href = state.song.youtube_url;
+                document.getElementById("rater-name").textContent = state.rater_name;
+                showProgress(state);
+                if (state.done) document.getElementById("done-section").classList.remove("d-none");
+                setStatus("Loading the snippet...");
+                player.src = state.song.audio_url;
+                play();
+            }
+
+            async function rate(like) {
+                if (saving) return;
+                saving = true;
+                player.pause();
+                try {
+                    const response = await fetch(RATE_URL, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ song_id: currentId, like }),
+                    });
+                    if (response.status === 409) { location.reload(); return; }
+                    if (!response.ok) throw new Error(`server said ${response.status}`);
+                    showState(await response.json());
+                } catch (error) {
+                    setStatus(`Could not save that rating (${error.message}). Try again.`);
+                } finally {
+                    saving = false;
+                }
+            }
+
+            form.addEventListener("submit", event => {
+                event.preventDefault();
+                rate(event.submitter?.value === "true");
+            });
+            document.addEventListener("keydown", event => {
+                if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+                const key = event.key.toLowerCase();
+                if (key === "y" || key === "arrowright") rate(true);
+                if (key === "n" || key === "arrowleft") rate(false);
+            });
+            player.addEventListener("playing", () => setStatus("Playing a 30 second snippet."));
+            player.addEventListener("error", () => setStatus("Could not load this song's audio. Use Open on YouTube, then rate it."));
+            play();
+        })();
+    </script>
     {% endif %}
+    <div class="container my-4 {{ '' if comp.done() else 'd-none' }}" id="done-section">
+        <div class="card text-bg-primary">
+            <div class="card-body">
+                <h4 class="card-title">COMPLETE</h4>
+                <p class="card-text">
+                    {% if current %}
+                    Ratings are completed. You can still rate more songs to add to your current music taste profile. Click below to navigate to the results.
+                    {% else %}
+                    Both users had already rated enough of these songs in earlier sessions. Click below to navigate to the results.
+                    {% endif %}
+                </p>
+                <a class="btn btn-success" href="{{ url_for('results', comp_id=comp.id) }}">View Results</a>
+            </div>
+        </div>
+    </div>
 {% endblock %}

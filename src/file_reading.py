@@ -13,6 +13,7 @@ RESULTS_FOLDER = "./results"
 TEMPORARY_AUDIO_FOLDER = "./audio_files"
 FEATURE_DATA_FOLDER = "./feature_data"
 LABELS_FOLDER = "./labels"
+PROFILES_FOLDER = "./profiles"
 
 FEATURE_PREFIX = "playlist_features_"
 RESULT_PREFIX = "comparison_results_"
@@ -20,7 +21,7 @@ RESULT_PREFIX = "comparison_results_"
 JSON_EXTENSION = ".json"
 
 def createFolders():
-    for path in [RESULTS_FOLDER, TEMPORARY_AUDIO_FOLDER, FEATURE_DATA_FOLDER, LABELS_FOLDER]:
+    for path in [RESULTS_FOLDER, TEMPORARY_AUDIO_FOLDER, FEATURE_DATA_FOLDER, LABELS_FOLDER, PROFILES_FOLDER]:
         os.makedirs(path, exist_ok=True)
 
 def getJSONFileFullPathname(id):

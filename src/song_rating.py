@@ -1,5 +1,6 @@
 import numpy as np
 
+import profiles
 from file_reading import getFeatureData, uploadResults
 from model import merge_playlists, buildFeatureMatrix, playlistPriorMean, BayesianLogisticRegression
 
@@ -8,12 +9,16 @@ PRIOR_STRENGTH = 1.0  # how far the prior leans toward the rater's own playlist 
 class SongRating():
     # p_fd: Playlist Feature Data Object
     # op_fd: Other Playlist Feature Data Object
-    def __init__(self, p_fd, op_fd):
+    def __init__(self, p_fd, op_fd, rater_name=None):
         self._songs = [p_fd["song_data"], op_fd["song_data"]]
         self._playlist_data = [p_fd["playlist_data"], op_fd["playlist_data"]]
+        self._rater_name = rater_name
+        profile = profiles.readProfile(rater_name) if rater_name is not None else None
 
         self.merged_playlist = merge_playlists(self._songs[0], self._songs[1])
-        self._X, self._song_ids, self._feature_names = buildFeatureMatrix(self.merged_playlist)
+        X_all, song_ids_all, self._feature_names = buildFeatureMatrix({**self.merged_playlist, **self._pastOnlySongs(profile)})
+        n_comparison = len(self.merged_playlist)
+        self._X, self._song_ids = X_all[:n_comparison], song_ids_all[:n_comparison]
 
         d = self._X.shape[1]
         prior_mean = playlistPriorMean(self._X, self._song_ids, p_fd["song_data"].keys(), PRIOR_STRENGTH)
@@ -29,7 +34,29 @@ class SongRating():
             "percentage": 0.0
         }
 
+        if profile is not None:
+            self._learnFromProfile(profile, X_all, song_ids_all)
+
         self._uncertaintySampling()
+
+    def _pastOnlySongs(self, profile):
+        if profile is None:
+            return {}
+        past_songs, _ = profiles.pastRatingSongs(profile)
+        return {id: song for id, song in past_songs.items() if id not in self.merged_playlist}
+
+    def _learnFromProfile(self, profile, X_all, song_ids_all):
+        rated = profiles.ratedSongs(profile)
+        rows = [i for i, id in enumerate(song_ids_all) if id in rated]
+        if rows:
+            self._model.update(X_all[rows], [1.0 if rated[song_ids_all[i]] else 0.0 for i in rows])
+
+        already_rated = {id: bool(rated[id]) for id in self._songs_to_rate if id in rated}
+        if not already_rated:
+            return
+        self._songs_to_rate = [id for id in self._songs_to_rate if id not in already_rated]
+        self._song_ratings = {**self._song_ratings, **already_rated}
+        self._updateProgress()
 
     def current(self):
         return self._current_song
@@ -46,13 +73,16 @@ class SongRating():
     def rate(self, like):
         if type(like) is not bool:
             raise TypeError(f"rate(like={like}): like must be a boolean")
-        if self._current_song not in self._song_ids:
-            raise ValueError(f"song(id={self._current_song}) is not in Song ID list.")
-        idx = self._song_ids.index(self._current_song)           
-            
+        song = self._current_song
+        if song not in self._song_ids:
+            raise ValueError(f"song(id={song}) is not in Song ID list.")
+        idx = self._song_ids.index(song)
+        if self._rater_name is not None:
+            profiles.addRating(self._rater_name, song, like, self._playlist_data[1]["playlist_id"], "compare")
+
         self._model.update(self._X[[idx]], like)
-        self._songs_to_rate.remove(self._current_song)
-        self._song_ratings[self._current_song] = like
+        self._songs_to_rate.remove(song)
+        self._song_ratings[song] = like
         self._updateProgress()
         self._uncertaintySampling()
 
@@ -105,20 +135,24 @@ class SongRating():
             self._current_song = self._song_ids[best_idx]
 
 class Comparison():
-    def getID(p1_id, p2_id):
-        return f"c_{p1_id}+{p2_id}"
+    def getID(p1_id, p2_id, name1=None, name2=None):
+        if name1 is None and name2 is None:
+            return f"c_{p1_id}+{p2_id}"
+        return f"c_{p1_id}+{p2_id}+{(name1 or '').lower()}+{(name2 or '').lower()}"
 
-    def __init__(self, p1_id, p2_id):
-        self.id = Comparison.getID(p1_id, p2_id)
+    def __init__(self, p1_id, p2_id, name1=None, name2=None):
+        self.id = Comparison.getID(p1_id, p2_id, name1, name2)
+        self._names = (name1, name2)
 
         p1_fd = getFeatureData(p1_id)
         p2_fd = getFeatureData(p2_id)
 
         # 0: p1, 1: p2
-        self._sr = [SongRating(p1_fd, p2_fd), SongRating(p2_fd, p1_fd)]
-        
+        self._sr = [SongRating(p1_fd, p2_fd, name1), SongRating(p2_fd, p1_fd, name2)]
+
         self._current = None
-        self._next()
+        if not self.done():
+            self._next()
 
     def done(self):
         return self._sr[0].minimumRatingsCompleted() and self._sr[1].minimumRatingsCompleted()
@@ -163,12 +197,19 @@ class Comparison():
     def rate(self, like):
         if type(like) is not bool:
             raise TypeError(f"rateSong(like={like}): like must be a boolean")
+        if self._current is None:
+            raise RuntimeError("There is no song to rate in this comparison.")
         self._sr[self.getCurrentRater()].rate(like)
         if not self.done():
             self._next()
     
     def current(self):
         return self._current
+
+    def currentSongData(self):
+        if self._current is None:
+            return None
+        return self._sr[self.getCurrentRater()].merged_playlist[self._current["song"]]
 
     def getCurrentOwner(self):
         return self._current["owner"]
@@ -178,9 +219,10 @@ class Comparison():
 
     def getDisplayData(self):
         data = []
-        for i, x in enumerate(self._sr):
-            data.append(x.getPlaylistData()[0])
-            data[i]["progress"] = x.getProgress()
+        for x, name in zip(self._sr, self._names):
+            playlist_data = x.getPlaylistData()[0]
+            rater_name = name if name is not None else playlist_data.get("owner_name")
+            data.append({**playlist_data, "progress": x.getProgress(), "rater_name": rater_name})
         return data
 
     # Returns the index in _sr of who rates next: the person with less progress
