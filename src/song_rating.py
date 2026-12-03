@@ -4,7 +4,8 @@ import profiles
 from file_reading import getFeatureData, uploadResults
 from model import merge_playlists, buildFeatureMatrix, playlistPriorMean, BayesianLogisticRegression
 
-PRIOR_STRENGTH = 1.0  # how far the prior leans toward the rater's own playlist (0 = flat prior)
+PRIOR_STRENGTH = 1.0
+MINIMUM_RATINGS = 30  # how far the prior leans toward the rater's own playlist (0 = flat prior)
 
 class SongRating():
     # p_fd: Playlist Feature Data Object
@@ -65,7 +66,7 @@ class SongRating():
         return self._progress["total"] - self._progress["rated"] == 0
 
     def minimumRatingsCompleted(self):
-        return self._progress["rated"] >= 30
+        return self._progress["rated"] >= min(MINIMUM_RATINGS, self._progress["total"])
 
     def ratingCompleted(self, id):
         return id not in self._songs_to_rate
@@ -200,8 +201,7 @@ class Comparison():
         if self._current is None:
             raise RuntimeError("There is no song to rate in this comparison.")
         self._sr[self.getCurrentRater()].rate(like)
-        if not self.done():
-            self._next()
+        self._next()
     
     def current(self):
         return self._current
@@ -225,24 +225,21 @@ class Comparison():
             data.append({**playlist_data, "progress": x.getProgress(), "rater_name": rater_name})
         return data
 
-    # Returns the index in _sr of who rates next: the person with less progress
+    def _needsRatings(self, i):
+        return not self._sr[i].minimumRatingsCompleted() and not self._sr[i].allRatingsCompleted()
+
     def _whosNext(self):
-        for i, x in enumerate(self._sr):
-            if x.allRatingsCompleted():
-                return i, 1-i
-        if self._current == None:
-            return 0, 1
-        return self.getCurrentRater(), self.getCurrentOwner()
+        rater = self._current["rater"] if self._current else 0
+        if self._sr[rater].allRatingsCompleted() or (not self._needsRatings(rater) and self._needsRatings(1 - rater)):
+            rater = 1 - rater
+        return 1 - rater, rater
 
     def _next(self):
         if self._current is not None and self._current["song"] not in self._sr[self._current["rater"]].getSongRatings():
             raise RuntimeError("Rate current song before getting next one.")
         idx_o, idx_r = self._whosNext()
-        self._current = {
-            "owner": idx_o,
-            "rater": idx_r,
-            "song": self._sr[idx_r].current()
-        }
+        song = self._sr[idx_r].current()
+        self._current = None if song is None else { "owner": idx_o, "rater": idx_r, "song": song }
 
 if __name__ == "__main__":
     c = Comparison("PLJfwxBnQ4A6Q", "PLG5F1QgQ7kSY")

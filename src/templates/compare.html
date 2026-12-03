@@ -23,7 +23,16 @@
         </div>
     </div>
     {% if song %}
-    <div class="container my-4">
+    <div class="container my-4 d-none" id="handover-section">
+        <div class="card text-bg-warning">
+            <div class="card-body text-center">
+                <h3>Pass the laptop to <span class="handover-name"></span></h3>
+                <p class="mb-3">The last person has finished their turn.</p>
+                <button type="button" class="btn btn-success btn-lg" id="handover-start">I'm <span class="handover-name"></span>, start rating</button>
+            </div>
+        </div>
+    </div>
+    <div class="container my-4" id="rating-section">
         <div class="card text-bg-primary">
             <div class="card-header text-center">
                 <h3>Current Rater: <span id="rater-name">{{ display[current["rater"]]["rater_name"] }}</span></h3>
@@ -58,7 +67,11 @@
             const status = document.getElementById("player-status");
             const form = document.getElementById("rate-form");
             let currentId = {{ song.id|tojson }};
+            let currentRater = {{ current["rater"]|tojson }};
             let saving = false;
+            let handingOver = false;
+            const ratingSection = document.getElementById("rating-section");
+            const handoverSection = document.getElementById("handover-section");
 
             function setStatus(text) { status.textContent = text; }
 
@@ -87,11 +100,30 @@
                 if (state.done) document.getElementById("done-section").classList.remove("d-none");
                 setStatus("Loading the snippet...");
                 player.src = state.song.audio_url;
+                if (state.rater !== currentRater) {
+                    currentRater = state.rater;
+                    showHandover(state.rater_name);
+                    return;
+                }
                 play();
             }
 
+            function showHandover(name) {
+                handingOver = true;
+                document.querySelectorAll(".handover-name").forEach(el => { el.textContent = name; });
+                ratingSection.classList.add("d-none");
+                handoverSection.classList.remove("d-none");
+            }
+
+            document.getElementById("handover-start").addEventListener("click", () => {
+                handingOver = false;
+                handoverSection.classList.add("d-none");
+                ratingSection.classList.remove("d-none");
+                play();
+            });
+
             async function rate(like) {
-                if (saving) return;
+                if (saving || handingOver) return;
                 saving = true;
                 player.pause();
                 try {
