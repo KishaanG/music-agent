@@ -20,6 +20,9 @@
                             <li class="nav-item">
                                 <a class="nav-link {% if request.endpoint == 'index' %}active{% endif %}" href="{{ url_for('index') }}">Playlists</a>
                             </li>
+                            <li class="nav-item">
+                                <a class="nav-link {% if request.endpoint in ('labelStart', 'labelSongs') %}active{% endif %}" href="{{ url_for('labelStart') }}">Label songs</a>
+                            </li>
                         </ul>
                     </div>
                 </div>

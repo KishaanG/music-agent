@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+
+{% block title %}
+    {{ super() }} - Label Songs
+{% endblock %}
+
+{% block content %}
+    <div class="container my-4">
+        {% if error %}
+        <div class="card text-bg-danger mb-4">
+            <div class="card-body">
+                {{ error }}
+            </div>
+        </div>
+        {% endif %}
+        <div class="card text-bg-primary">
+            <div class="card-header">
+                Label Songs (test mode)
+            </div>
+            <div class="card-body">
+                <p class="card-text">
+                    Rate every song in a playlist by ear. Your answers are saved after each one,
+                    so you can stop and come back with the same name.
+                </p>
+                {% if files|length < 2 %}
+                <p class="card-text">Analyze at least two playlists first: your own and one to rate.</p>
+                {% else %}
+                <form action="{{ url_for('labelStartPOST') }}" method="POST">
+                    <div class="mb-3">
+                        <label for="person" class="form-label">Your name</label>
+                        <input class="form-control" id="person" name="person" required maxlength="40"
+                               pattern="[A-Za-z0-9_\-]+" placeholder="kishaan">
+                    </div>
+                    <div class="mb-3">
+                        <label for="own_playlist" class="form-label">Your own playlist (used for the prior)</label>
+                        <select class="form-select" id="own_playlist" name="own_playlist" required>
+                            {% for file in files %}
+                            <option value="{{ file }}">{{ file }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label for="pool_playlist" class="form-label">Playlist to rate</label>
+                        <select class="form-select" id="pool_playlist" name="pool_playlist" required>
+                            {% for file in files %}
+                            <option value="{{ file }}" {% if loop.last %}selected{% endif %}>{{ file }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-success">Start rating</button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+{% endblock %}

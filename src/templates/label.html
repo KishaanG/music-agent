@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+
+{% block title %}
+    {{ super() }} - Label Songs
+{% endblock %}
+
+{% block content %}
+    <div class="container my-4" style="max-width: 720px;">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <span>Rating as <strong>{{ person }}</strong></span>
+            <span id="progress-text">{{ rated }} / {{ total }}</span>
+        </div>
+        <div class="progress mb-4" role="progressbar" aria-label="Songs rated"
+             aria-valuenow="{{ rated }}" aria-valuemin="0" aria-valuemax="{{ total }}" style="height: 0.75rem;">
+            <div class="progress-bar" id="progress-bar" style="width: {{ (rated / total * 100) if total else 100 }}%"></div>
+        </div>
+
+        {% if song %}
+        <div class="card text-bg-primary">
+            <div class="card-header text-break">
+                <span id="song-title">{{ song.title }}</span>
+                <span class="opacity-75" id="song-artist">by {{ song.artist }}</span>
+            </div>
+            <div class="card-body">
+                <audio id="player" class="w-100 mb-2" controls autoplay preload="auto" src="{{ song.audio_url }}"></audio>
+                <p class="small mb-3" id="player-status" aria-live="polite">Loading the snippet...</p>
+                <form action="{{ url_for('labelSongsPOST', person=person) }}" method="POST" class="d-flex gap-3" id="rate-form">
+                    <input type="hidden" name="song_id" id="song-id" value="{{ song.id }}">
+                    <button type="submit" name="like" value="false" class="btn btn-danger btn-lg flex-fill">
+                        Dislike (N)
+                    </button>
+                    <button type="submit" name="like" value="true" class="btn btn-success btn-lg flex-fill">
+                        Like (Y)
+                    </button>
+                </form>
+                <a class="link-light small d-inline-block mt-3" id="youtube-link" href="{{ song.youtube_url }}"
+                   target="_blank" rel="noopener noreferrer">Open on YouTube</a>
+            </div>
+        </div>
+        <script>
+            (function () {
+                const RATE_URL = {{ url_for('labelRate', person=person)|tojson }};
+                const player = document.getElementById("player");
+                const status = document.getElementById("player-status");
+                const form = document.getElementById("rate-form");
+                let currentId = {{ song.id|tojson }};
+                let saving = false;
+
+                function setStatus(text) { status.textContent = text; }
+
+                function play() {
+                    player.play().catch(() => setStatus("Press play to hear the snippet (your browser blocked autoplay)."));
+                }
+
+                function showSong(state) {
+                    if (!state.song) { location.reload(); return; }
+                    currentId = state.song.id;
+                    document.getElementById("song-id").value = state.song.id;
+                    document.getElementById("song-title").textContent = state.song.title;
+                    document.getElementById("song-artist").textContent = "by " + state.song.artist;
+                    document.getElementById("youtube-link").href = state.song.youtube_url;
+                    document.getElementById("progress-text").textContent = `${state.rated} / ${state.total}`;
+                    document.getElementById("progress-bar").style.width = `${state.rated / state.total * 100}%`;
+                    setStatus("Loading the snippet...");
+                    player.src = state.song.audio_url;
+                    play();
+                }
+
+                async function rate(like) {
+                    if (saving) return;
+                    saving = true;
+                    player.pause();
+                    try {
+                        const response = await fetch(RATE_URL, {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ song_id: currentId, like }),
+                        });
+                        if (!response.ok) throw new Error(`server said ${response.status}`);
+                        showSong(await response.json());
+                    } catch (error) {
+                        setStatus(`Could not save that rating (${error.message}). Try again.`);
+                    } finally {
+                        saving = false;
+                    }
+                }
+
+                form.addEventListener("submit", event => {
+                    event.preventDefault();
+                    rate(event.submitter?.value === "true");
+                });
+                document.addEventListener("keydown", event => {
+                    if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+                    const key = event.key.toLowerCase();
+                    if (key === "y" || key === "arrowright") rate(true);
+                    if (key === "n" || key === "arrowleft") rate(false);
+                });
+                player.addEventListener("playing", () => setStatus("Playing a 30 second snippet."));
+                player.addEventListener("error", () => setStatus("Could not load this song's audio. Use Open on YouTube, then rate it."));
+                play();
+            })();
+        </script>
+        {% else %}
+        <div class="card text-bg-success">
+            <div class="card-header">All songs rated</div>
+            <div class="card-body">
+                <p class="card-text mb-0">You rated all {{ total }} songs.</p>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+{% endblock %}
