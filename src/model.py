@@ -1,6 +1,6 @@
 import numpy as np
 from scipy.optimize import minimize
-from scipy.special import expit
+from scipy.special import expit, logit
 
 def merge_playlists(songsA, songsB):
 	result = {}
@@ -100,6 +100,30 @@ def buildFeatureMatrix(songs):
 	X = np.hstack([bias, numbers, genres])
 	feature_names = ["bias"] + AUDIO_COLUMNS + ["log_view_count", "release_year"] + all_genres
 	return X, song_ids, feature_names
+
+ARTIST_PSEUDO_COUNT = 2.0
+
+def artistNames(song):
+	return {name.strip().lower() for name in (song.get("artist") or "").split(",") if name.strip()}
+
+def artistScores(song_ids, songs, ratings, pseudo_count=ARTIST_PSEUDO_COUNT):
+	known = {id: bool(like) for id, like in ratings.items() if id in songs}
+	if not known:
+		return np.zeros(len(song_ids))
+	base_rate = np.mean(list(known.values()))
+	if base_rate in (0.0, 1.0):
+		return np.zeros(len(song_ids))
+	rated_by_artist = {}
+	for id in known:
+		for name in artistNames(songs[id]):
+			rated_by_artist.setdefault(name, set()).add(id)
+	scores = []
+	for id in song_ids:
+		others = set().union(*(rated_by_artist.get(name, set()) for name in artistNames(songs[id]))) - {id}
+		likes = sum(known[other] for other in others)
+		rate = (likes + pseudo_count * base_rate) / (len(others) + pseudo_count)
+		scores.append(logit(rate) - logit(base_rate))
+	return np.array(scores)
 
 # Prior mean that leans toward songs that look like the user's own playlist.
 # Only the mean moves, not the covariance, so each rating still counts as much as it would with a flat prior.

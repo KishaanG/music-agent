@@ -2,7 +2,7 @@ import numpy as np
 
 import profiles
 from file_reading import getFeatureData, uploadResults
-from model import merge_playlists, buildFeatureMatrix, playlistPriorMean, BayesianLogisticRegression
+from model import merge_playlists, buildFeatureMatrix, playlistPriorMean, artistScores, BayesianLogisticRegression
 
 PRIOR_STRENGTH = 1.0
 MINIMUM_RATINGS = 30  # how far the prior leans toward the rater's own playlist (0 = flat prior)
@@ -10,20 +10,21 @@ MINIMUM_RATINGS = 30  # how far the prior leans toward the rater's own playlist 
 class SongRating():
     # p_fd: Playlist Feature Data Object
     # op_fd: Other Playlist Feature Data Object
-    def __init__(self, p_fd, op_fd, rater_name=None):
+    def __init__(self, p_fd, op_fd, rater_name=None, rng=None):
+        self._rng = rng if rng is not None else np.random.default_rng()
         self._songs = [p_fd["song_data"], op_fd["song_data"]]
         self._playlist_data = [p_fd["playlist_data"], op_fd["playlist_data"]]
         self._rater_name = rater_name
         profile = profiles.readProfile(rater_name) if rater_name is not None else None
 
         self.merged_playlist = merge_playlists(self._songs[0], self._songs[1])
-        X_all, song_ids_all, self._feature_names = buildFeatureMatrix({**self.merged_playlist, **self._pastOnlySongs(profile)})
-        n_comparison = len(self.merged_playlist)
-        self._X, self._song_ids = X_all[:n_comparison], song_ids_all[:n_comparison]
-
-        d = self._X.shape[1]
-        prior_mean = playlistPriorMean(self._X, self._song_ids, p_fd["song_data"].keys(), PRIOR_STRENGTH)
-        self._model = BayesianLogisticRegression(prior_mean, np.eye(d))
+        self._all_songs = {**self.merged_playlist, **self._pastOnlySongs(profile)}
+        self._X_base, self._song_ids_all, base_names = buildFeatureMatrix(self._all_songs)
+        self._feature_names = base_names + ["artist_score"]
+        self._song_ids = self._song_ids_all[:len(self.merged_playlist)]
+        base_prior = playlistPriorMean(self._X_base[:len(self._song_ids)], self._song_ids, p_fd["song_data"].keys(), PRIOR_STRENGTH)
+        self._prior_mean = np.append(base_prior, 0.0)
+        self._ratings = dict(profiles.ratedSongs(profile)) if profile is not None else {}
 
         self._songs_to_rate = [ x for x in self._song_ids if x not in list(p_fd["song_data"].keys()) ]
         self._song_ratings = { x: True for x in self._song_ids if x in list(p_fd["song_data"].keys())}
@@ -35,10 +36,9 @@ class SongRating():
             "percentage": 0.0
         }
 
-        if profile is not None:
-            self._learnFromProfile(profile, X_all, song_ids_all)
-
-        self._uncertaintySampling()
+        self._skipAlreadyRated()
+        self._model, self._X = self._fitted(self._ratings)
+        self._thompsonSampling()
 
     def _pastOnlySongs(self, profile):
         if profile is None:
@@ -46,13 +46,16 @@ class SongRating():
         past_songs, _ = profiles.pastRatingSongs(profile)
         return {id: song for id, song in past_songs.items() if id not in self.merged_playlist}
 
-    def _learnFromProfile(self, profile, X_all, song_ids_all):
-        rated = profiles.ratedSongs(profile)
-        rows = [i for i, id in enumerate(song_ids_all) if id in rated]
+    def _fitted(self, ratings):
+        X_all = np.column_stack([self._X_base, artistScores(self._song_ids_all, self._all_songs, ratings)])
+        model = BayesianLogisticRegression(self._prior_mean, np.eye(len(self._prior_mean)))
+        rows = [i for i, id in enumerate(self._song_ids_all) if id in ratings]
         if rows:
-            self._model.update(X_all[rows], [1.0 if rated[song_ids_all[i]] else 0.0 for i in rows])
+            model.update(X_all[rows], [1.0 if ratings[self._song_ids_all[i]] else 0.0 for i in rows])
+        return model, X_all[:len(self._song_ids)]
 
-        already_rated = {id: bool(rated[id]) for id in self._songs_to_rate if id in rated}
+    def _skipAlreadyRated(self):
+        already_rated = {id: bool(self._ratings[id]) for id in self._songs_to_rate if id in self._ratings}
         if not already_rated:
             return
         self._songs_to_rate = [id for id in self._songs_to_rate if id not in already_rated]
@@ -77,15 +80,16 @@ class SongRating():
         song = self._current_song
         if song not in self._song_ids:
             raise ValueError(f"song(id={song}) is not in Song ID list.")
-        idx = self._song_ids.index(song)
+        ratings = {**self._ratings, song: like}
+        model, X = self._fitted(ratings)
         if self._rater_name is not None:
             profiles.addRating(self._rater_name, song, like, self._playlist_data[1]["playlist_id"], "compare")
 
-        self._model.update(self._X[[idx]], like)
+        self._ratings, self._model, self._X = ratings, model, X
         self._songs_to_rate.remove(song)
         self._song_ratings[song] = like
         self._updateProgress()
-        self._uncertaintySampling()
+        self._thompsonSampling()
 
     def getPlaylistData(self):
         return self._playlist_data
@@ -121,19 +125,12 @@ class SongRating():
         self._progress["rated"] = rated
         self._progress["percentage"] = f"{(rated / total):.2f}"
 
-    # Pick the unrated song the model is least sure about
-    def _uncertaintySampling(self):
-        _, std = self._model.predict(self._X)
-
-        for i, id in enumerate(self._song_ids):
-            if id not in self._songs_to_rate:
-                std[i] = -np.inf
-
-        best_idx = np.argmax(std)
-        if std[best_idx] == -np.inf:
-            self._current_song = None
-        else:
-            self._current_song = self._song_ids[best_idx]
+    def _thompsonSampling(self):
+        unrated = set(self._songs_to_rate)
+        scores = self._X @ self._model.sampleWeights(self._rng)
+        scores = np.where([id in unrated for id in self._song_ids], scores, -np.inf)
+        best_idx = int(np.argmax(scores))
+        self._current_song = self._song_ids[best_idx] if np.isfinite(scores[best_idx]) else None
 
 class Comparison():
     def getID(p1_id, p2_id, name1=None, name2=None):

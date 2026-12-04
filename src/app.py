@@ -6,7 +6,7 @@ from flask import Flask, render_template, request, redirect, url_for, jsonify, s
 import youtube_features as yf
 from extract_features import SongFeature, isTooLong, formatDuration, MAX_SONG_SECONDS
 from file_reading import playlistAlreadyAnalyzed, getFilenames, createFolders, getFeatureData, getPlaylistNames
-from song_rating import Comparison
+from song_rating import Comparison, SongRating
 import labeling
 import profiles
 import combined_playlist
@@ -245,9 +245,9 @@ def labelState(person, pool):
     profile = profiles.readProfile(person) if labeling.isValidPersonName(person) else None
     if profile is None or pool not in profile["label_sessions"]:
         return None
-    own_songs = getFeatureData(profile["label_sessions"][pool])["song_data"]
-    pool_songs = getFeatureData(pool)["song_data"]
-    return profile, pool_songs, labeling.ratingQueue(person, pool, pool_songs, own_songs)
+    own_fd = getFeatureData(profile["label_sessions"][pool])
+    pool_fd = getFeatureData(pool)
+    return profile, own_fd, pool_fd, labeling.labelCandidates(pool_fd["song_data"], own_fd["song_data"])
 
 # Returns (state, None) for a valid session, or (None, error page) when it can't be opened
 def openLabelSession(person, pool):
@@ -273,21 +273,29 @@ def prefetchIfValid(video_id):
     if labeling.isValidVideoId(video_id):
         labeling.prefetchSnippet(video_id)
 
-# What the rating page shows next; also starts downloading this song and the one after it
-def labelSnapshot(person, pool, profile, pool_songs, queue):
+def labelPick(person, pool, profile, own_fd, pool_fd):
+    rng = labeling.labelRng(person, pool, len(profiles.ratedSongs(profile)))
+    return SongRating(own_fd, pool_fd, person, rng).current()
+
+# What the rating page shows next; also starts downloading this song
+def labelSnapshot(person, pool, profile, own_fd, pool_fd, candidates):
     rated = profiles.ratedSongs(profile)
-    song_id = labeling.nextSong(queue, rated)
+    song_id = labelPick(person, pool, profile, own_fd, pool_fd)
     if song_id:
         prefetchIfValid(song_id)
-        prefetchIfValid(labeling.nextSong(queue, { **rated, song_id: True }))
     return {
-        "song": describeSnippet(person, pool, song_id, pool_songs[song_id]) if song_id else None,
-        "rated": sum(1 for id in queue if id in rated),
-        "total": len(queue),
+        "song": describeSnippet(person, pool, song_id, pool_fd["song_data"][song_id]) if song_id else None,
+        "rated": sum(1 for id in candidates if id in rated),
+        "total": len(candidates),
     }
 
-def saveRating(person, pool, song_id, like):
-    profile = profiles.addRating(person, song_id, like, pool, "label")
+FORM_CHOICES = { "true": (True, None), "false": (False, None), "love": (True, "love"), "ok": (True, "ok") }
+
+def isValidLevel(like, level):
+    return level is None or (like is True and level in profiles.LEVELS)
+
+def saveRating(person, pool, song_id, like, level=None):
+    profile = profiles.addRating(person, song_id, like, pool, "label", level=level)
     if labeling.isValidVideoId(song_id):
         labeling.removeSnippet(song_id)
     return profile
@@ -318,11 +326,11 @@ def labelSongsPOST(person, pool):
     state, error_page = openLabelSession(person, pool)
     if error_page:
         return error_page
-    _, _, queue = state
-    song_id, like = request.form.get("song_id"), request.form.get("like")
-    if song_id not in queue or like not in ("true", "false"):
+    *_, candidates = state
+    song_id, choice = request.form.get("song_id"), FORM_CHOICES.get(request.form.get("like"))
+    if song_id not in candidates or choice is None:
         return "Unknown song or rating.", 400
-    saveRating(person, pool, song_id, like == "true")
+    saveRating(person, pool, song_id, *choice)
     return redirect(url_for("labelSongs", person=person, pool=pool))
 
 @app.route("/label/<person>/<pool>/rate", methods=["POST"])
@@ -330,18 +338,18 @@ def labelRate(person, pool):
     state, error_page = openLabelSession(person, pool)
     if error_page:
         return jsonify({ "error": "No labeling session." }), 404
-    _, pool_songs, queue = state
+    _, own_fd, pool_fd, candidates = state
     body = request.get_json(silent=True) or {}
-    song_id, like = body.get("song_id"), body.get("like")
-    if song_id not in queue or not isinstance(like, bool):
+    song_id, like, level = body.get("song_id"), body.get("like"), body.get("level")
+    if song_id not in candidates or not isinstance(like, bool) or not isValidLevel(like, level):
         return jsonify({ "error": "Unknown song or rating." }), 400
-    profile = saveRating(person, pool, song_id, like)
-    return jsonify(labelSnapshot(person, pool, profile, pool_songs, queue))
+    profile = saveRating(person, pool, song_id, like, level)
+    return jsonify(labelSnapshot(person, pool, profile, own_fd, pool_fd, candidates))
 
 @app.route("/label/<person>/<pool>/audio/<video_id>", methods=["GET"])
 def labelAudio(person, pool, video_id):
     state, _ = openLabelSession(person, pool)
-    if state is None or video_id not in state[2] or not labeling.isValidVideoId(video_id):
+    if state is None or video_id not in state[-1] or not labeling.isValidVideoId(video_id):
         abort(404)
     return serveSnippet(video_id)
 

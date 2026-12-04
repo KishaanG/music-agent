@@ -43,13 +43,20 @@ def readProfile(name):
         return json.load(file)
 
 
-def withRating(profile, song_id, like, playlist_id, source, rated_at=None):
+LEVELS = ("love", "ok")
+
+
+def withRating(profile, song_id, like, playlist_id, source, rated_at=None, level=None):
     if source not in SOURCES:
         raise ValueError(f"source must be one of {SOURCES}, got {source!r}")
+    if level is not None and (level not in LEVELS or not like):
+        raise ValueError(f"level must be one of {LEVELS} and only on a like, got {level!r}")
     if song_id in profile["ratings"]:
         return profile
     entry = {"like": bool(like), "playlist_id": playlist_id, "source": source,
              "rated_at": rated_at or datetime.now(timezone.utc).isoformat()}
+    if level is not None:
+        entry = {**entry, "level": level}
     return {**profile, "ratings": {**profile["ratings"], song_id: entry}}
 
 
@@ -78,8 +85,8 @@ def _update(name, change):
         return updated
 
 
-def addRating(name, song_id, like, playlist_id, source):
-    return _update(name, lambda profile: withRating(profile, song_id, like, playlist_id, source))
+def addRating(name, song_id, like, playlist_id, source, level=None):
+    return _update(name, lambda profile: withRating(profile, song_id, like, playlist_id, source, level=level))
 
 
 def addLabelSession(name, pool_id, own_id):

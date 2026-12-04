@@ -1,10 +1,11 @@
+import hashlib
 import logging
 import os
-import random
 import re
 import threading
 from concurrent.futures import ThreadPoolExecutor, wait
 
+import numpy as np
 from yt_dlp import YoutubeDL
 
 import profiles
@@ -30,13 +31,13 @@ def isValidPersonName(name):
     return profiles.isValidName(name)
 
 
-def ratingQueue(person, pool_playlist, pool_songs, own_songs):
-    candidates = sorted(id for id in pool_songs if id not in own_songs)
-    return random.Random(f"{person}:{pool_playlist}").sample(candidates, len(candidates))
+def labelCandidates(pool_songs, own_songs):
+    return sorted(id for id in pool_songs if id not in own_songs)
 
 
-def nextSong(queue, ratings):
-    return next((id for id in queue if id not in ratings), None)
+def labelRng(person, pool_playlist, rating_count):
+    digest = hashlib.sha256(f"{person.lower()}:{pool_playlist}:{rating_count}".encode()).digest()
+    return np.random.default_rng(int.from_bytes(digest[:8], "big"))
 
 
 def snippetWindow(duration_seconds):
