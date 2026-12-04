@@ -1,3 +1,5 @@
+import re
+
 import numpy as np
 from scipy.optimize import minimize
 from scipy.special import expit, logit
@@ -102,9 +104,10 @@ def buildFeatureMatrix(songs):
 	return X, song_ids, feature_names
 
 ARTIST_PSEUDO_COUNT = 2.0
+ARTIST_SEPARATORS = re.compile(r",|&|\(|\)|\bfeat\b\.?|\bft\b\.?|\bfeaturing\b|\sx\s", re.IGNORECASE)
 
 def artistNames(song):
-	return {name.strip().lower() for name in (song.get("artist") or "").split(",") if name.strip()}
+	return {name.strip().lower() for name in ARTIST_SEPARATORS.split(song.get("artist") or "") if name.strip()}
 
 def artistScores(song_ids, songs, ratings, pseudo_count=ARTIST_PSEUDO_COUNT):
 	known = {id: bool(like) for id, like in ratings.items() if id in songs}
