@@ -155,12 +155,12 @@ def compareSnapshot(comp):
 
 def readCompareRating(body):
     if body is not None:
-        return body.get("song_id"), body.get("like")
-    return request.form.get("song_id"), {"true": True, "false": False}.get(request.form.get("like"))
+        return body.get("song_id"), body.get("like"), body.get("level")
+    return (request.form.get("song_id"), *FORM_CHOICES.get(request.form.get("like"), (None, None)))
 
-def compareRatingError(comp, song_id, like):
-    if not isinstance(like, bool):
-        return "Like must be true or false.", 400
+def compareRatingError(comp, song_id, like, level):
+    if not isinstance(like, bool) or not isValidLevel(like, level):
+        return "Like must be true or false, and a level must be love or ok on a like.", 400
     current = comp.current()
     if current is None or song_id != current["song"]:
         return "That song is no longer the one being rated.", 409
@@ -185,12 +185,12 @@ def rate(comp_id):
     comp = comparisons.get(comp_id)
     if comp is None:
         return compareFailure(wants_json, COMPARISON_NOT_FOUND, 404)
-    song_id, like = readCompareRating(body)
-    error = compareRatingError(comp, song_id, like)
+    song_id, like, level = readCompareRating(body)
+    error = compareRatingError(comp, song_id, like, level)
     if error:
         return compareFailure(wants_json, *error)
     try:
-        comp.rate(like)
+        comp.rate(like, level)
     except Exception:
         logging.getLogger(__name__).exception("Rating failed in comparison %s", comp_id)
         return compareFailure(wants_json, "Could not save that rating.", 500)

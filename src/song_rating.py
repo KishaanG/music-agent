@@ -74,7 +74,7 @@ class SongRating():
     def ratingCompleted(self, id):
         return id not in self._songs_to_rate
 
-    def rate(self, like):
+    def rate(self, like, level=None):
         if type(like) is not bool:
             raise TypeError(f"rate(like={like}): like must be a boolean")
         song = self._current_song
@@ -83,7 +83,7 @@ class SongRating():
         ratings = {**self._ratings, song: like}
         model, X = self._fitted(ratings)
         if self._rater_name is not None:
-            profiles.addRating(self._rater_name, song, like, self._playlist_data[1]["playlist_id"], "compare")
+            profiles.addRating(self._rater_name, song, like, self._playlist_data[1]["playlist_id"], "compare", level=level)
 
         self._ratings, self._model, self._X = ratings, model, X
         self._songs_to_rate.remove(song)
@@ -198,12 +198,12 @@ class Comparison():
     def exportResults(self):
         uploadResults(self.getResults(), self.id)
 
-    def rate(self, like):
+    def rate(self, like, level=None):
         if type(like) is not bool:
             raise TypeError(f"rateSong(like={like}): like must be a boolean")
         if self._current is None:
             raise RuntimeError("There is no song to rate in this comparison.")
-        self._sr[self.getCurrentRater()].rate(like)
+        self._sr[self.getCurrentRater()].rate(like, level)
         self._next()
     
     def current(self):

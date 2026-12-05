@@ -49,10 +49,13 @@
                 <form action="{{ url_for('rate', comp_id=comp.id) }}" method="POST" class="d-flex gap-3" id="rate-form">
                     <input type="hidden" name="song_id" id="song-id" value="{{ song.id }}">
                     <button type="submit" name="like" value="false" class="btn btn-danger btn-lg flex-fill">
-                        Dislike (N)
+                        No (N)
                     </button>
-                    <button type="submit" name="like" value="true" class="btn btn-success btn-lg flex-fill">
-                        Like (Y)
+                    <button type="submit" name="like" value="ok" class="btn btn-secondary btn-lg flex-fill">
+                        It's ok (O)
+                    </button>
+                    <button type="submit" name="like" value="love" class="btn btn-success btn-lg flex-fill">
+                        Love it (L)
                     </button>
                 </form>
                 <a class="link-light small d-inline-block mt-3" id="youtube-link" href="{{ song.youtube_url }}"
@@ -66,6 +69,7 @@
             const player = document.getElementById("player");
             const status = document.getElementById("player-status");
             const form = document.getElementById("rate-form");
+            const CHOICES = { false: [false, null], ok: [true, "ok"], love: [true, "love"] };
             let currentId = {{ song.id|tojson }};
             let currentRater = {{ current["rater"]|tojson }};
             let saving = false;
@@ -122,15 +126,16 @@
                 play();
             });
 
-            async function rate(like) {
-                if (saving || handingOver) return;
+            async function rate(choice) {
+                if (saving || handingOver || !(choice in CHOICES)) return;
+                const [like, level] = CHOICES[choice];
                 saving = true;
                 player.pause();
                 try {
                     const response = await fetch(RATE_URL, {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ song_id: currentId, like }),
+                        body: JSON.stringify(level ? { song_id: currentId, like, level } : { song_id: currentId, like }),
                     });
                     if (response.status === 409) { location.reload(); return; }
                     if (!response.ok) throw new Error(`server said ${response.status}`);
@@ -144,13 +149,14 @@
 
             form.addEventListener("submit", event => {
                 event.preventDefault();
-                rate(event.submitter?.value === "true");
+                rate(event.submitter?.value);
             });
             document.addEventListener("keydown", event => {
                 if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
                 const key = event.key.toLowerCase();
-                if (key === "y" || key === "arrowright") rate(true);
-                if (key === "n" || key === "arrowleft") rate(false);
+                if (key === "l" || key === "arrowright") rate("love");
+                if (key === "o" || key === "arrowdown") rate("ok");
+                if (key === "n" || key === "arrowleft") rate("false");
             });
             player.addEventListener("playing", () => setStatus("Playing a 30 second snippet."));
             player.addEventListener("error", () => setStatus("Could not load this song's audio. Use Open on YouTube, then rate it."));
