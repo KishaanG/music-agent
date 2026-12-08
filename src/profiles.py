@@ -119,3 +119,47 @@ def pastRatingSongs(profile):
     if skipped:
         _logger.warning("Skipped %d of %s's past ratings whose song features are missing", skipped, profile["name"])
     return songs, labels
+
+def getGenreLikes(name):
+    profile = readProfile(name)
+    if profile is None:
+        raise ValueError(f"No profile named {name!r}")
+    songs, labels = pastRatingSongs(profile)
+
+    rated, liked = {}, {}
+    for song_id, like in labels.items():
+        for genre in songs[song_id].get("genres") or ["(no genre)"]:
+            rated[genre] = rated.get(genre, 0) + 1
+            if like == 1.0:
+                liked[genre] = liked.get(genre, 0) + 1
+
+    return {
+        genre: {"liked": liked.get(genre, 0), "rated": rated[genre],
+                "like_rate": liked.get(genre, 0) / rated[genre]}
+        for genre in sorted(rated, key=lambda g: (-liked.get(g, 0), -rated[g]))
+    }
+
+def printGenreLikes(name):
+    print(name)
+    for genre, c in getGenreLikes(name).items():
+        print(f"  {genre:<24} {c['liked']:>3} / {c['rated']:<3} {c['like_rate']:.0%}")
+
+def getLikedSongs(name):
+    profile = readProfile(name)
+    if profile is None:
+        raise ValueError(f"No profile named {name!r}")
+    songs, labels = pastRatingSongs(profile)
+    return [
+        {
+            "id": song_id,
+            "title": songs[song_id].get("title"),
+            "artist": songs[song_id].get("artist"),
+            "level": profile["ratings"][song_id].get("level"),  # "love", "ok", or None
+        }
+        for song_id, like in labels.items() if like == 1.0
+    ]
+
+def printLikedSongs(name):
+    print(name)
+    for s in getLikedSongs(name):
+        print(f" ({s["level"][0]}) {s["title"]}")
