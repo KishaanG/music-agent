@@ -162,4 +162,5 @@ def getLikedSongs(name):
 def printLikedSongs(name):
     print(name)
     for s in getLikedSongs(name):
-        print(f" ({s["level"][0]}) {s["title"]}")
+        level = s["level"] or "like"
+        print(f" ({level}) {s['title']}")

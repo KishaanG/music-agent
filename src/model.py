@@ -15,7 +15,7 @@ def merge_playlists(songsA, songsB):
 	return result
 
 # Audio features from AudioFeatures.getFeatures(), all numeric
-# Removed rhythm and bass features as they affect the model negatively
+# Tempo, beat strength, time to peak and the bass features were dropped, they made no measurable difference to accuracy
 AUDIO_COLUMNS = [
 	# "tempo",
 	# "beat_strength",

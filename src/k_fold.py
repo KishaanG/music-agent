@@ -2,7 +2,7 @@ import sys
 
 import numpy as np
 
-from model import BayesianLogisticRegression, buildFeatureMatrix
+from model import BayesianLogisticRegression, buildFeatureMatrix, artistScores
 from profiles import readProfile, pastRatingSongs
 
 # Default Parameters
@@ -12,7 +12,7 @@ N_PERMUTATIONS = 200
 SEED = 0
 
 def run_k_fold_on_profile(profile_name, k=K, n_repeats=N_REPEATS, n_permutations=N_PERMUTATIONS, seed=SEED):
-    X, y, playlists = _get_data(profile_name)
+    X, y, playlists, song_ids, songs = _get_data(profile_name)
     rng = np.random.default_rng(seed)
 
     print(f"{profile_name}: {len(y)} rated songs, {int(y.sum())} likes ({y.mean():.0%})")
@@ -20,20 +20,20 @@ def run_k_fold_on_profile(profile_name, k=K, n_repeats=N_REPEATS, n_permutations
         m = playlists == p
         print(f"{p}: {int(y[m].sum())} likes, {int(m.sum() - y[m].sum())} dislikes")
 
-    runs = [_k_fold(X, y, k, rng.integers(1e9)) for _ in range(n_repeats)]
-    f1 = np.mean([_f1_score(y, (prob >= 0.5).astype(int)) for prob in runs])
-    base_f1 = _f1_score(y, np.ones(len(y), dtype=int))
+    runs = [_k_fold(X, y, song_ids, songs, k, rng.integers(1e9)) for _ in range(n_repeats)]
+    recall, precision = np.nanmean([_recall_precision(y, prob >= 0.5) for prob in runs], axis=0)
     auc = np.mean([_playlist_auc(y, prob, playlists) for prob in runs])
     loss = np.mean([_log_loss(y, prob) for prob in runs])
     base_loss = _log_loss(y, np.full(len(y), y.mean()))
 
     null = np.array([
-        _playlist_auc(yp, _k_fold(X, yp, k, rng.integers(1e9)), playlists)
+        _playlist_auc(yp, _k_fold(X, yp, song_ids, songs, k, rng.integers(1e9)), playlists)
         for yp in (_shuffle_within(y, playlists, rng) for _ in range(n_permutations))
     ])
     p_value = (np.sum(null >= auc) + 1) / (n_permutations + 1)
 
-    print(f"  F1       {f1:.3f}   (always-like baseline: {base_f1:.3f})")
+    print(f"  predict a like when p >= 0.5: recall {recall:.3f}, precision {precision:.3f} "
+          f"(always-like precision: {y.mean():.3f})")
     print(f"  log loss {loss:.3f}   (predict base rate: {base_loss:.3f})")
     print(f"  within-playlist AUC {auc:.3f}, shuffled {null.mean():.3f} "
           f"(95th pct {np.percentile(null, 95):.3f}), p = {p_value:.3f}")
@@ -47,10 +47,11 @@ def _get_data(profile_name):
     X, song_ids, _ = buildFeatureMatrix(songs)
     y = np.array([labels[id] for id in song_ids])
     playlists = np.array([profile["ratings"][id]["playlist_id"] for id in song_ids])
-    return X, y, playlists
+    return X, y, playlists, song_ids, songs
 
-def _k_fold(X, y, k, seed):
-    n, d = X.shape
+
+def _k_fold(X, y, song_ids, songs, k, seed):
+    n = X.shape[0]
     if n < k:
         raise ValueError(f"Need at least k={k} rated songs, got {n}")
 
@@ -58,24 +59,26 @@ def _k_fold(X, y, k, seed):
     prob = np.zeros(n)
 
     for i in range(k):
-        val_idx= folds[i]
+        val_idx = folds[i]
         trn_idx = np.concatenate([folds[j] for j in range(k) if j != i])
-        cov = np.eye(d)
-        cov[0, 0] = 10.0
-        model = BayesianLogisticRegression(np.zeros(d), cov)
-        model.update(X[trn_idx], y[trn_idx])
-        p, _ = model.predict(X[val_idx])
+
+        # artist score from the training folds only, so a test song's own rating can't leak in
+        training_ratings = {song_ids[j]: y[j] == 1 for j in trn_idx}
+        X_fold = np.column_stack([X, artistScores(song_ids, songs, training_ratings)])
+
+        d = X_fold.shape[1]
+        model = BayesianLogisticRegression(np.zeros(d), np.eye(d))
+        model.update(X_fold[trn_idx], y[trn_idx])
+        p, _ = model.predict(X_fold[val_idx])
         prob[val_idx] = np.asarray(p).ravel()
-    
+
     return prob
 
-def _f1_score(yval, yhat):
-    tp = np.sum((yval == 1) & (yhat == 1))
-    fp = np.sum((yval == 0) & (yhat == 1))
-    fn = np.sum((yval == 1) & (yhat == 0))
-    precision = 0.0 if tp + fp == 0 else tp / (tp + fp)
-    recall = 0.0 if tp + fn == 0 else tp / (tp + fn)
-    return 0.0 if precision + recall == 0 else 2 * ((precision * recall) / (precision + recall))
+def _recall_precision(yval, predicted_like):
+    tp = np.sum((yval == 1) & predicted_like)
+    recall = tp / np.sum(yval == 1)
+    precision = np.nan if np.sum(predicted_like) == 0 else tp / np.sum(predicted_like)
+    return recall, precision
 
 def _shuffle_within(y, playlists, rng):
     yc = y.copy()
