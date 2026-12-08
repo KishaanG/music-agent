@@ -1,15 +1,16 @@
-# music-agent
+Michael Fong (101300972) Kishaan Gidda (101333585)
+# Music Recommendation Model
 
-## Get All Features from Playlist
-py .\extract_features.py '\<playlist url\>' '\<path to ffmpeg.exe\>'
+## Get Started
+```
+flask --app src/app run  # Open localhost:5000 on your web browser
+```
+## Upload Playlists
+On the home page, upload your **public** or **unlisted** playlists by URL. It will be analyzed for YouTube video and Audio features and be listed on the home page.
 
-Audio will be created, THEN DELETED in ./audio_files (The folder will remain).
-Feature data will be created as test.json in ./data.
+If you do not use YouTube, you can convert your playlist from other music distribution platforms using 
+(https://www.tunemymusic.com/).
 
-## Add this function in extract_features -> main() to view Plots for a song
-\<SongFeature\>.displayPlotById("\<video id\>")
+*Note that not all songs converted using this website will be valid videos. It may substitute your music videos with unreleased or unrelated videos. In order to get accurate data from your playlist, you should remove/replace those videos.*
 
-## FINDING ffmpeg LOCATION
-1. Open Command Prompt
-2. If you do not have ffmpeg, enter: winget install ffmpeg
-3. Then enter: where ffmpeg
+*Videos longer than 10 minutes must be confirmed before analyzing. These videos take a lot of memory in order to download and analyze.*
