@@ -15,21 +15,21 @@ def merge_playlists(songsA, songsB):
 	return result
 
 # Audio features from AudioFeatures.getFeatures(), all numeric
+# Removed rhythm and bass features as they affect the model negatively
 AUDIO_COLUMNS = [
-	"tempo",
-	"beat_strength",
+	# "tempo",
+	# "beat_strength",
 	"integrated_loudness",
 	"loudness_range",
 	"main_frequency",
 	"main_frequency_range",
-	"time_to_peak",
+	# "time_to_peak",
 	"volume_mean",
 	"volume_std",
-	"bass_volume_mean",
-	"bass_volume_std",
-	"bass_difference",
+	# "bass_volume_mean",
+	# "bass_volume_std",
+	# "bass_difference",
 ]
-
 
 def getYear(song):
 	date = song.get("release_date")
