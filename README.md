@@ -5,8 +5,9 @@ Two people each upload a YouTube playlist, then the app learns what each person 
 
 ## Requirements
 - Python 3.12 or newer
-- [ffmpeg](https://ffmpeg.org/) (Windows: `winget install ffmpeg`, then `where ffmpeg` to find its path)
-- A YouTube Data API v3 key from Google Cloud
+- Put the following information in your .env file (View .env.example for more details):
+  - [ffmpeg](https://ffmpeg.org/) (Windows: `winget install ffmpeg`, then `where ffmpeg` to find its path)
+  - A [YouTube Data API v3 key](https://console.cloud.google.com/apis/library/youtube.googleapis.com) from Google Cloud
 
 ## Setup
 ```
