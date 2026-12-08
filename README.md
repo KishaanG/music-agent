@@ -5,9 +5,10 @@ Two people each upload a YouTube playlist, then the app learns what each person 
 
 ## Requirements
 - Python 3.12 or newer
-- Put the following information in your .env file (View .env.example for more details):
+- For the .env file, more information below in the Setup section:
   - [ffmpeg](https://ffmpeg.org/) (Windows: `winget install ffmpeg`, then `where ffmpeg` to find its path)
   - A [YouTube Data API v3 key](https://console.cloud.google.com/apis/library/youtube.googleapis.com) from Google Cloud
+  - *Optional*: If you download too many songs, YouTube will rate limit your account unless you provide cookies from a YouTube account. [YT-DLP](https://github.com/yt-dlp/yt-dlp/wiki/FAQ) has instructions on getting your Cookies file.
 
 ## Setup
 ```
@@ -18,6 +19,7 @@ pip install -r requirements.txt
 Copy `.env.example` to `.env` and fill in:
 - `YT_API_KEY`: your YouTube Data API v3 key
 - `FFMPEG_LOCATION`: the folder ffmpeg is in (can be left empty if ffmpeg is on your PATH)
+- `COOKIES_LOCATION`: the filepath to your cookies txt file (only needed if rate-limited)
 
 ## Run
 Run the app from inside `src/`, because it reads and writes its data folders relative to where it starts:
