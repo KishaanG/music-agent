@@ -22,8 +22,11 @@
                 <span class="opacity-75" id="song-artist">by {{ song.artist }}</span>
             </div>
             <div class="card-body">
-                <audio id="player" class="w-100 mb-2" controls autoplay preload="auto" src="{{ song.audio_url }}"></audio>
-                <p class="small mb-3" id="player-status" aria-live="polite">Loading the snippet...</p>
+                <div class="ratio ratio-16x9 mb-2 mx-auto" style="max-width: 560px;">
+                    <iframe id="player" src="{{ song.embed_url }}" title="Song snippet"
+                            allow="autoplay; encrypted-media" allowfullscreen></iframe>
+                </div>
+                <p class="small mb-3" id="player-status" aria-live="polite">A 30 second snippet from YouTube. If it doesn't start, press play or rate from the title.</p>
                 <form action="{{ url_for('labelSongsPOST', person=person, pool=pool) }}" method="POST" class="d-flex gap-3" id="rate-form">
                     <input type="hidden" name="song_id" id="song-id" value="{{ song.id }}">
                     <button type="submit" name="like" value="false" class="btn btn-danger btn-lg flex-fill">
@@ -52,10 +55,6 @@
 
                 function setStatus(text) { status.textContent = text; }
 
-                function play() {
-                    player.play().catch(() => setStatus("Press play to hear the snippet (your browser blocked autoplay)."));
-                }
-
                 function showSong(state) {
                     if (!state.song) { location.reload(); return; }
                     currentId = state.song.id;
@@ -65,16 +64,14 @@
                     document.getElementById("youtube-link").href = state.song.youtube_url;
                     document.getElementById("progress-text").textContent = `${state.rated} / ${state.total}`;
                     document.getElementById("progress-bar").style.width = `${state.rated / state.total * 100}%`;
-                    setStatus("Loading the snippet...");
-                    player.src = state.song.audio_url;
-                    play();
+                    setStatus("A 30 second snippet from YouTube. If it doesn't start, press play or rate from the title.");
+                    player.src = state.song.embed_url;
                 }
 
                 async function rate(choice) {
                     if (saving || !(choice in CHOICES)) return;
                     const [like, level] = CHOICES[choice];
                     saving = true;
-                    player.pause();
                     try {
                         const response = await fetch(RATE_URL, {
                             method: "POST",
@@ -101,9 +98,6 @@
                     if (key === "o" || key === "arrowdown") rate("ok");
                     if (key === "n" || key === "arrowleft") rate("false");
                 });
-                player.addEventListener("playing", () => setStatus("Playing a 30 second snippet."));
-                player.addEventListener("error", () => setStatus("Could not load this song's audio. Use Open on YouTube, then rate it."));
-                play();
             })();
         </script>
         {% else %}

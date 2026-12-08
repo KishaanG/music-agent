@@ -1,7 +1,6 @@
 import logging
-import os
 
-from flask import Flask, render_template, request, redirect, url_for, jsonify, send_file, abort
+from flask import Flask, render_template, request, redirect, url_for, jsonify
 
 import youtube_features as yf
 from extract_features import SongFeature, isTooLong, formatDuration, MAX_SONG_SECONDS
@@ -16,6 +15,13 @@ app = Flask(__name__)
 YOUTUBE_URL_PREFIX = "https://www.youtube.com/playlist?list="
 
 createFolders()
+
+# YouTube won't play embedded videos on a page served from a bare IP address, so move 127.0.0.1 to localhost.
+# 307 keeps the method and form data, so a POST still works after the redirect.
+@app.before_request
+def useLocalhostName():
+    if request.host.split(":")[0] == "127.0.0.1":
+        return redirect(request.url.replace("127.0.0.1", "localhost", 1), code=307)
 
 def renderIndex(**kwargs):
     return render_template("index.html", files=list(enumerate(getFilenames())), playlist_names=getPlaylistNames(), **kwargs)
@@ -135,14 +141,12 @@ def describeCompareSong(comp):
         "id": song_id,
         "title": song.get("title"),
         "artist": song.get("artist"),
-        "audio_url": f"{url_for('compareAudio', comp_id=comp.id, video_id=song_id)}#t={start},{end}",
+        "embed_url": labeling.embedUrl(song_id, start, end),
         "youtube_url": f"https://www.youtube.com/watch?v={song_id}&t={start}s",
     }
 
 def compareSnapshot(comp):
     song = describeCompareSong(comp)
-    if song:
-        prefetchIfValid(song["id"])
     current = comp.current()
     display = comp.getDisplayData()
     return {
@@ -194,19 +198,9 @@ def rate(comp_id):
     except Exception:
         logging.getLogger(__name__).exception("Rating failed in comparison %s", comp_id)
         return compareFailure(wants_json, "Could not save that rating.", 500)
-    if labeling.isValidVideoId(song_id):
-        labeling.removeSnippet(song_id)
     if wants_json:
         return jsonify(compareSnapshot(comp))
     return redirect(url_for("compare", comp_id=comp_id))
-
-@app.route("/compare/<comp_id>/audio/<video_id>", methods=["GET"])
-def compareAudio(comp_id, video_id):
-    comp = comparisons.get(comp_id)
-    current = comp.current() if comp else None
-    if current is None or video_id != current["song"] or not labeling.isValidVideoId(video_id):
-        abort(404)
-    return serveSnippet(video_id)
 
 @app.route("/results/<comp_id>", methods=["GET"])
 def results(comp_id):
@@ -238,7 +232,6 @@ def labelStartError(person, own, pool):
         return "Pick two different playlists: your own and the one to rate."
     return None
 
-AUDIO_MIMETYPES = { ".m4a": "audio/mp4", ".mp4": "audio/mp4", ".webm": "audio/webm", ".opus": "audio/ogg", ".ogg": "audio/ogg", ".mp3": "audio/mpeg" }
 MISSING_PLAYLIST_ERROR = "A playlist in this session is missing. Analyze it again first."
 
 def labelState(person, pool):
@@ -259,32 +252,26 @@ def openLabelSession(person, pool):
         return None, renderLabelStart(f"No labeling session for {person} on {pool}. Start one below.", 404)
     return state, None
 
-def describeSnippet(person, pool, song_id, song):
+def describeSnippet(song_id, song):
     start, end = labeling.snippetWindow(song.get("duration_seconds"))
     return {
         "id": song_id,
         "title": song.get("title"),
         "artist": song.get("artist"),
-        "audio_url": f"{url_for('labelAudio', person=person, pool=pool, video_id=song_id)}#t={start},{end}",
+        "embed_url": labeling.embedUrl(song_id, start, end),
         "youtube_url": f"https://www.youtube.com/watch?v={song_id}&t={start}s",
     }
-
-def prefetchIfValid(video_id):
-    if labeling.isValidVideoId(video_id):
-        labeling.prefetchSnippet(video_id)
 
 def labelPick(person, pool, profile, own_fd, pool_fd):
     rng = labeling.labelRng(person, pool, len(profiles.ratedSongs(profile)))
     return SongRating(own_fd, pool_fd, person, rng).current()
 
-# What the rating page shows next; also starts downloading this song
+# What the rating page shows next
 def labelSnapshot(person, pool, profile, own_fd, pool_fd, candidates):
     rated = profiles.ratedSongs(profile)
     song_id = labelPick(person, pool, profile, own_fd, pool_fd)
-    if song_id:
-        prefetchIfValid(song_id)
     return {
-        "song": describeSnippet(person, pool, song_id, pool_fd["song_data"][song_id]) if song_id else None,
+        "song": describeSnippet(song_id, pool_fd["song_data"][song_id]) if song_id else None,
         "rated": sum(1 for id in candidates if id in rated),
         "total": len(candidates),
     }
@@ -295,10 +282,7 @@ def isValidLevel(like, level):
     return level is None or (like is True and level in profiles.LEVELS)
 
 def saveRating(person, pool, song_id, like, level=None):
-    profile = profiles.addRating(person, song_id, like, pool, "label", level=level)
-    if labeling.isValidVideoId(song_id):
-        labeling.removeSnippet(song_id)
-    return profile
+    return profiles.addRating(person, song_id, like, pool, "label", level=level)
 
 @app.route("/label", methods=["GET"])
 def labelStart():
@@ -345,19 +329,3 @@ def labelRate(person, pool):
         return jsonify({ "error": "Unknown song or rating." }), 400
     profile = saveRating(person, pool, song_id, like, level)
     return jsonify(labelSnapshot(person, pool, profile, own_fd, pool_fd, candidates))
-
-@app.route("/label/<person>/<pool>/audio/<video_id>", methods=["GET"])
-def labelAudio(person, pool, video_id):
-    state, _ = openLabelSession(person, pool)
-    if state is None or video_id not in state[-1] or not labeling.isValidVideoId(video_id):
-        abort(404)
-    return serveSnippet(video_id)
-
-def serveSnippet(video_id):
-    try:
-        path = labeling.ensureSnippet(video_id)
-    except Exception as error:
-        logging.getLogger(__name__).warning("Snippet download failed for %s: %s", video_id, error)
-        return "Could not download this song's audio.", 502
-    mimetype = AUDIO_MIMETYPES.get(os.path.splitext(path)[1].lower(), "application/octet-stream")
-    return send_file(os.path.abspath(path), mimetype=mimetype, conditional=True)

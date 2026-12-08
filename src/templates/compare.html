@@ -44,8 +44,11 @@
                     <span id="song-title">{{ song.title }}</span>
                     <span class="opacity-75" id="song-artist">by {{ song.artist }}</span>
                 </div>
-                <audio id="player" class="w-100 mb-2" controls autoplay preload="auto" src="{{ song.audio_url }}"></audio>
-                <p class="small mb-3" id="player-status" aria-live="polite">Loading the snippet...</p>
+                <div class="ratio ratio-16x9 mb-2 mx-auto" style="max-width: 560px;">
+                    <iframe id="player" src="{{ song.embed_url }}" title="Song snippet"
+                            allow="autoplay; encrypted-media" allowfullscreen></iframe>
+                </div>
+                <p class="small mb-3" id="player-status" aria-live="polite">A 30 second snippet from YouTube. If it doesn't start, press play or rate from the title.</p>
                 <form action="{{ url_for('rate', comp_id=comp.id) }}" method="POST" class="d-flex gap-3" id="rate-form">
                     <input type="hidden" name="song_id" id="song-id" value="{{ song.id }}">
                     <button type="submit" name="like" value="false" class="btn btn-danger btn-lg flex-fill">
@@ -74,14 +77,11 @@
             let currentRater = {{ current["rater"]|tojson }};
             let saving = false;
             let handingOver = false;
+            let pendingSrc = null;
             const ratingSection = document.getElementById("rating-section");
             const handoverSection = document.getElementById("handover-section");
 
             function setStatus(text) { status.textContent = text; }
-
-            function play() {
-                player.play().catch(() => setStatus("Press play to hear the snippet (your browser blocked autoplay)."));
-            }
 
             function showProgress(state) {
                 state.progress.forEach((progress, i) => {
@@ -102,14 +102,15 @@
                 document.getElementById("rater-name").textContent = state.rater_name;
                 showProgress(state);
                 if (state.done) document.getElementById("done-section").classList.remove("d-none");
-                setStatus("Loading the snippet...");
-                player.src = state.song.audio_url;
+                setStatus("A 30 second snippet from YouTube. If it doesn't start, press play or rate from the title.");
                 if (state.rater !== currentRater) {
                     currentRater = state.rater;
+                    pendingSrc = state.song.embed_url;
+                    player.src = "about:blank";  // nothing plays behind the handover screen
                     showHandover(state.rater_name);
                     return;
                 }
-                play();
+                player.src = state.song.embed_url;
             }
 
             function showHandover(name) {
@@ -123,14 +124,14 @@
                 handingOver = false;
                 handoverSection.classList.add("d-none");
                 ratingSection.classList.remove("d-none");
-                play();
+                if (pendingSrc) player.src = pendingSrc;
+                pendingSrc = null;
             });
 
             async function rate(choice) {
                 if (saving || handingOver || !(choice in CHOICES)) return;
                 const [like, level] = CHOICES[choice];
                 saving = true;
-                player.pause();
                 try {
                     const response = await fetch(RATE_URL, {
                         method: "POST",
@@ -158,9 +159,6 @@
                 if (key === "o" || key === "arrowdown") rate("ok");
                 if (key === "n" || key === "arrowleft") rate("false");
             });
-            player.addEventListener("playing", () => setStatus("Playing a 30 second snippet."));
-            player.addEventListener("error", () => setStatus("Could not load this song's audio. Use Open on YouTube, then rate it."));
-            play();
         })();
     </script>
     {% endif %}
