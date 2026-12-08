@@ -22,10 +22,8 @@ Copy `.env.example` to `.env` and fill in:
 - `COOKIES_LOCATION`: the filepath to your cookies txt file (only needed if rate-limited)
 
 ## Run
-Run the app from inside `src/`, because it reads and writes its data folders relative to where it starts:
 ```
-cd src
-flask --app app run
+flask --app src/app run --no-reload --port 5000
 ```
 Then open http://localhost:5000 in your browser.
 
