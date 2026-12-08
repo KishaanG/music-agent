@@ -22,10 +22,12 @@ Copy `.env.example` to `.env` and fill in:
 - `COOKIES_LOCATION`: the filepath to your cookies txt file (only needed if rate-limited)
 
 ## Run
+Run everything from inside `src/`, because the app reads and writes its data folders relative to where it starts:
 ```
-flask --app src/app run --no-reload --port 5000
+cd src
+flask --app app run --no-reload --port 5000
 ```
-Then open http://localhost:5000 in your browser.
+Then open http://localhost:5000 in your browser (use localhost, not 127.0.0.1: YouTube won't play the song snippets on an IP address).
 
 ## Using the app
 1. **Upload playlists.** On the home page, paste a **public** or **unlisted** YouTube playlist URL. The app downloads each song, extracts its audio and YouTube features, and lists the playlist on the home page. This takes a few minutes per playlist.
@@ -51,12 +53,12 @@ Analyzed playlists are saved in `src/feature_data/` and ratings in `src/profiles
 
 ## Evaluation
 ```
-python src/k_fold.py <profile name> [<profile name> ...]
+python k_fold.py <profile name> [<profile name> ...]
 ```
 Runs 5-fold cross-validation, repeated 10 times, on each profile's ratings with the same model the app uses. It prints recall and precision (predicting a like when the chance is 50% or more), log loss, and the within-playlist AUC with a shuffled-label check that the model beats chance.
 
 ## View Profile
 ```
-python src/profiles.py <profile name> [<profile name> ...]
+python profiles.py <profile name> [<profile name> ...]
 ```
-This will print the songs by title that the user has liked, labeled by OK (O) or Like (L), as well as show the genres that the liked songs belong to.
+This will print the songs by title that the user has liked, labeled love, ok or like, as well as show the genres that the liked songs belong to.

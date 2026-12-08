@@ -61,6 +61,6 @@ def uploadResults(results, comp_id):
 
 def getCookies():
     path = os.getenv("COOKIES_LOCATION")
-    if not os.path.isfile(path):
-        path = None
+    if not path or not os.path.isfile(path):  # unset or a missing file means no cookies
+        return None
     return path
