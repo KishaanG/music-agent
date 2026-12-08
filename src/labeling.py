@@ -9,13 +9,14 @@ import numpy as np
 from yt_dlp import YoutubeDL
 
 import profiles
-from file_reading import TEMPORARY_AUDIO_FOLDER
+from file_reading import TEMPORARY_AUDIO_FOLDER, getCookies
 
 SNIPPET_FOLDER = os.path.join(TEMPORARY_AUDIO_FOLDER, "snippets")
 VIDEO_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{11}$")
 UNFINISHED_SUFFIXES = (".part", ".ytdl", ".tmp")
 DOWNLOAD_WORKERS = 2
 DOWNLOAD_TIMEOUT_SECONDS = 90
+COOKIES_LOCATION = getCookies
 
 _logger = logging.getLogger(__name__)
 _executor = ThreadPoolExecutor(max_workers=DOWNLOAD_WORKERS)
@@ -60,6 +61,8 @@ def downloadAudio(video_id):
         "quiet": True,
         "no_warnings": True,
     }
+    if COOKIES_LOCATION is not None:
+        options["cookies"] = COOKIES_LOCATION
     with YoutubeDL(options) as ydl:
         ydl.download([f"https://www.youtube.com/watch?v={video_id}"])
 

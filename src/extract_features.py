@@ -9,14 +9,15 @@ from yt_dlp.postprocessor.common import PostProcessor
 import youtube_features as yf
 from audio_features import AudioFeatures
 
-from file_reading import getJSONFileFullPathname, getAudioFolderPathname
+from file_reading import getJSONFileFullPathname, getAudioFolderPathname, getCookies
 
 __all__ = [ "SongFeature", "MAX_SONG_SECONDS", "isTooLong", "keepConfirmedSongs", "formatDuration" ]
 
 FFMPEG_LOCATION = os.getenv("FFMPEG_LOCATION")
 MAX_WORKERS = max(1, (os.cpu_count() // 4))
 MAX_SONG_SECONDS = 10 * 60  # longer videos may be mixes, and they use a lot of memory to analyze
-
+COOKIES_LOCATION = getCookies()
+    
 # Unknown or 0 length (e.g. a livestream) also counts as too long, so the user gets asked
 def isTooLong(song):
     seconds = song.get("duration_seconds")
@@ -134,6 +135,8 @@ class SongFeature():
                 "preferredcodec": "wav"
             }]
         }
+        if COOKIES_LOCATION is not None:
+            opts["cookies"] = COOKIES_LOCATION
         with YoutubeDL(opts) as ydl:
             ydl.add_post_processor(GetAudioFeaturesPP(results=self._results, id=id), when='after_move')
             ydl.download(url)

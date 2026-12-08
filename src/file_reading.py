@@ -58,3 +58,9 @@ def uploadResults(results, comp_id):
     pathname = os.path.join(RESULTS_FOLDER, f"{RESULT_PREFIX}{comp_id}{JSON_EXTENSION}")
     with open(pathname, "w", encoding="utf-8") as file:
         json.dump(results, file, indent=2, ensure_ascii=False)
+
+def getCookies():
+    path = os.getenv("COOKIES_LOCATION")
+    if not os.path.isfile(path):
+        path = None
+    return path

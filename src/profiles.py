@@ -3,6 +3,7 @@ import logging
 import os
 import re
 import threading
+import sys
 from datetime import datetime, timezone
 
 from file_reading import PROFILES_FOLDER, getFeatureData
@@ -164,3 +165,11 @@ def printLikedSongs(name):
     for s in getLikedSongs(name):
         level = s["level"] or "like"
         print(f" ({level}) {s['title']}")
+
+if __name__ == "__main__":
+    if len(sys.argv) >= 2:
+        names = sys.argv[1:]
+        for name in names:
+            printLikedSongs(name)
+            printGenreLikes(name)
+            print()
