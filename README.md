@@ -55,7 +55,7 @@ Analyzed playlists are saved in `src/feature_data/` and ratings in `src/profiles
 ```
 python k_fold.py <profile name> [<profile name> ...]
 ```
-Runs 5-fold cross-validation, repeated 10 times, on each profile's ratings with the same model the app uses. It prints recall and precision (predicting a like when the chance is 50% or more), log loss, and the within-playlist AUC with a shuffled-label check that the model beats chance.
+Runs 5-fold cross-validation, repeated 10 times, on each profile's ratings with the same model the app uses, including the prior that leans toward the person's own playlist (the one they rated against on the Label page; if there is none on record, the prior is flat). The app compares the own playlist with the playlist being rated, while k-fold compares it with all of the person's rated songs, so the prior leans a little differently. It prints recall and precision (predicting a like when the chance is 50% or more), log loss, and the within-playlist AUC with a shuffled-label check that the model beats chance.
 
 ## View Profile
 ```

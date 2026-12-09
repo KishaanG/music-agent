@@ -2,8 +2,10 @@ import sys
 
 import numpy as np
 
-from model import BayesianLogisticRegression, buildFeatureMatrix, artistScores
+from file_reading import getFeatureData
+from model import BayesianLogisticRegression, buildFeatureMatrix, playlistPriorMean, artistScores
 from profiles import readProfile, pastRatingSongs
+from song_rating import PRIOR_STRENGTH
 
 # Default Parameters
 K = 5
@@ -12,7 +14,7 @@ N_PERMUTATIONS = 200
 SEED = 0
 
 def run_k_fold_on_profile(profile_name, k=K, n_repeats=N_REPEATS, n_permutations=N_PERMUTATIONS, seed=SEED):
-    X, y, playlists, song_ids, songs = _get_data(profile_name)
+    X, y, playlists, song_ids, songs, prior_mean = _get_data(profile_name)
     rng = np.random.default_rng(seed)
 
     print(f"{profile_name}: {len(y)} rated songs, {int(y.sum())} likes ({y.mean():.0%})")
@@ -20,14 +22,14 @@ def run_k_fold_on_profile(profile_name, k=K, n_repeats=N_REPEATS, n_permutations
         m = playlists == p
         print(f"{p}: {int(y[m].sum())} likes, {int(m.sum() - y[m].sum())} dislikes")
 
-    runs = [_k_fold(X, y, song_ids, songs, k, rng.integers(1e9)) for _ in range(n_repeats)]
+    runs = [_k_fold(X, y, song_ids, songs, prior_mean, k, rng.integers(1e9)) for _ in range(n_repeats)]
     recall, precision = np.nanmean([_recall_precision(y, prob >= 0.5) for prob in runs], axis=0)
     auc = np.mean([_playlist_auc(y, prob, playlists) for prob in runs])
     loss = np.mean([_log_loss(y, prob) for prob in runs])
     base_loss = _log_loss(y, np.full(len(y), y.mean()))
 
     null = np.array([
-        _playlist_auc(yp, _k_fold(X, yp, song_ids, songs, k, rng.integers(1e9)), playlists)
+        _playlist_auc(yp, _k_fold(X, yp, song_ids, songs, prior_mean, k, rng.integers(1e9)), playlists)
         for yp in (_shuffle_within(y, playlists, rng) for _ in range(n_permutations))
     ])
     p_value = (np.sum(null >= auc) + 1) / (n_permutations + 1)
@@ -44,19 +46,53 @@ def _get_data(profile_name):
     if profile is None:
         raise ValueError(f"No profile found with name {profile_name!r}")
     songs, labels = pastRatingSongs(profile)
-    X, song_ids, _ = buildFeatureMatrix(songs)
+
+    own_id = _own_playlist_id(profile)
+    own_songs = {}
+    if own_id is None:
+        print(f"{profile_name}: no own playlist on record, so the prior is flat")
+    else:
+        try:
+            own_songs = getFeatureData(own_id)["song_data"]
+        except FileNotFoundError:
+            raise ValueError(f"{profile_name}'s own playlist {own_id} has no feature file in feature_data") from None
+
+    # like the app: scale features over the own playlist and the rated songs together,
+    # and lean the prior toward songs that look like the own playlist
+    all_songs = {**own_songs, **songs}
+    X_all, all_ids, _ = buildFeatureMatrix(all_songs)
+    prior_mean = playlistPriorMean(X_all, all_ids, own_songs.keys(), PRIOR_STRENGTH)
+
+    song_ids = []
+    rated_rows = []
+    for row, id in enumerate(all_ids):
+        if id in songs:
+            song_ids.append(id)
+            rated_rows.append(row)
+
+    X = X_all[rated_rows]
     y = np.array([labels[id] for id in song_ids])
     playlists = np.array([profile["ratings"][id]["playlist_id"] for id in song_ids])
-    return X, y, playlists, song_ids, songs
+    return X, y, playlists, song_ids, songs, prior_mean
+
+# The own playlist is the one the person rated against on the Label page.
+def _own_playlist_id(profile):
+    own_ids = set(profile.get("label_sessions", {}).values())
+    if len(own_ids) > 1:
+        raise ValueError(f"{profile['name']} has more than one own playlist: {sorted(own_ids)}")
+    if not own_ids:
+        return None
+    return list(own_ids)[0]
 
 
-def _k_fold(X, y, song_ids, songs, k, seed):
+def _k_fold(X, y, song_ids, songs, prior_mean, k, seed):
     n = X.shape[0]
     if n < k:
         raise ValueError(f"Need at least k={k} rated songs, got {n}")
 
     folds = np.array_split(np.random.default_rng(seed).permutation(n), k)
     prob = np.zeros(n)
+    fold_prior = np.append(prior_mean, 0.0)  # no prior lean on the artist score, same as the app
 
     for i in range(k):
         val_idx = folds[i]
@@ -66,8 +102,7 @@ def _k_fold(X, y, song_ids, songs, k, seed):
         training_ratings = {song_ids[j]: y[j] == 1 for j in trn_idx}
         X_fold = np.column_stack([X, artistScores(song_ids, songs, training_ratings)])
 
-        d = X_fold.shape[1]
-        model = BayesianLogisticRegression(np.zeros(d), np.eye(d))
+        model = BayesianLogisticRegression(fold_prior, np.eye(len(fold_prior)))
         model.update(X_fold[trn_idx], y[trn_idx])
         p, _ = model.predict(X_fold[val_idx])
         prob[val_idx] = np.asarray(p).ravel()
