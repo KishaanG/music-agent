@@ -1,7 +1,7 @@
 Michael Fong (101300972) Kishaan Gidda (101333585)
 # Music Recommendation Model
 
-Two people each upload a YouTube playlist, then the app learns what each person likes after rating a few songs. It uses that to buildd a combined playlist that both of them should enjoy.
+Two people each upload a YouTube playlist, then the app learns what each person likes after rating a few songs. It uses that to build a combined playlist that both of them should enjoy.
 
 ## Requirements
 - Python 3.12 or newer
