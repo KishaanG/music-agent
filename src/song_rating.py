@@ -1,7 +1,7 @@
 import numpy as np
 
 import profiles
-from file_reading import getFeatureData, uploadResults
+from file_reading import getFeatureData
 from model import merge_playlists, buildFeatureMatrix, playlistPriorMean, artistScores, BayesianLogisticRegression
 
 PRIOR_STRENGTH = 1.0
@@ -155,48 +155,11 @@ class Comparison():
     def done(self):
         return self._sr[0].minimumRatingsCompleted() and self._sr[1].minimumRatingsCompleted()
 
-    def getResults(self):
-        if not self.done():
-            return None
-        p1 = self._sr[0].getFinalPredictions()
-        p2 = self._sr[1].getFinalPredictions()
-
-        results = {}
-        for id in p1:
-            prob = p1[id]["probability"] * p2[id]["probability"]
-            results[id] = {
-                "artist": p1[id]["artist"],
-                "title": p1[id]["title"],
-                "probability": prob,
-                "percentage": f"{(prob*100):.2f}"
-            }
-        results = sorted(
-            results.items(), 
-            key=lambda item: (
-                -item[1]["probability"],
-                item[1]["artist"].lower(),
-                item[1]["title"].lower()
-            )
-        )
-        return { 
-            "playlist_data": {
-                pd["playlist_id"]: {
-                    "playlist_title": pd["playlist_title"],
-                    "owner": pd["owner_name"]
-                }
-                for pd in (self._sr[0].getPlaylistData())
-            }, 
-            "results": results
-        }
-
     def playlistCandidates(self):
         merged = self._sr[0].merged_playlist
         ratings = [sr.getSongRatings() for sr in self._sr]
         predictions = [sr.getFinalPredictions() or {} for sr in self._sr]
         return merged, ratings, predictions
-
-    def exportResults(self):
-        uploadResults(self.getResults(), self.id)
 
     def rate(self, like, level=None):
         if type(like) is not bool:
@@ -243,9 +206,3 @@ class Comparison():
         idx_o, idx_r = self._whosNext()
         song = self._sr[idx_r].current()
         self._current = None if song is None else { "owner": idx_o, "rater": idx_r, "song": song }
-
-if __name__ == "__main__":
-    c = Comparison("PLJfwxBnQ4A6Q", "PLG5F1QgQ7kSY")
-    while not c.done():
-        c.rate(True)
-    c.exportResults()

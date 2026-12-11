@@ -11,8 +11,6 @@ from audio_features import AudioFeatures
 
 from file_reading import getJSONFileFullPathname, getAudioFolderPathname, getCookies
 
-__all__ = [ "SongFeature", "MAX_SONG_SECONDS", "isTooLong", "keepConfirmedSongs", "formatDuration" ]
-
 FFMPEG_LOCATION = os.getenv("FFMPEG_LOCATION")
 MAX_WORKERS = max(1, (os.cpu_count() // 4))
 MAX_SONG_SECONDS = 10 * 60  # longer videos may be mixes, and they use a lot of memory to analyze
