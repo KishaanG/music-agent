@@ -13,8 +13,14 @@ N_REPEATS = 10
 N_PERMUTATIONS = 200
 SEED = 0
 
-def run_k_fold_on_profile(profile_name, k=K, n_repeats=N_REPEATS, n_permutations=N_PERMUTATIONS, seed=SEED):
-    X, y, playlists, song_ids, songs, prior_mean = _get_data(profile_name)
+# Playlists each person rated every song of, so the app did not choose which songs were rated
+FULL_POOLS = {
+    "kishaan": ["PLbo7ydKeznHw", "PLJ0znSXEBYxM", "sample-playlist", "REGpart2"],
+    "michael": ["PLc8bf9yHHCuw"],
+}
+
+def run_k_fold_on_profile(profile_name, k=K, n_repeats=N_REPEATS, n_permutations=N_PERMUTATIONS, seed=SEED, only_playlists=None):
+    X, y, playlists, song_ids, songs, prior_mean = _get_data(profile_name, only_playlists)
     rng = np.random.default_rng(seed)
 
     print(f"{profile_name}: {len(y)} rated songs, {int(y.sum())} likes ({y.mean():.0%})")
@@ -41,11 +47,13 @@ def run_k_fold_on_profile(profile_name, k=K, n_repeats=N_REPEATS, n_permutations
           f"(95th pct {np.percentile(null, 95):.3f}), p = {p_value:.3f}")
     print("  model beats chance" if p_value < 0.05 else "  can't tell it apart from chance yet")
 
-def _get_data(profile_name):
+def _get_data(profile_name, only_playlists=None):
     profile = readProfile(profile_name)
     if profile is None:
         raise ValueError(f"No profile found with name {profile_name!r}")
     songs, labels = pastRatingSongs(profile)
+    if only_playlists is not None:
+        songs, labels = _keep_playlists(profile, songs, labels, only_playlists)
 
     own_id = _own_playlist_id(profile)
     own_songs = {}
@@ -84,6 +92,15 @@ def _own_playlist_id(profile):
         return None
     return list(own_ids)[0]
 
+# Keep only the ratings from the given playlists, before the features are scaled and the prior is built
+def _keep_playlists(profile, songs, labels, keep):
+    kept_songs = {}
+    kept_labels = {}
+    for id in songs:
+        if profile["ratings"][id]["playlist_id"] in keep:
+            kept_songs[id] = songs[id]
+            kept_labels[id] = labels[id]
+    return kept_songs, kept_labels
 
 def _k_fold(X, y, song_ids, songs, prior_mean, k, seed):
     n = X.shape[0]
@@ -141,8 +158,13 @@ def _log_loss(y, prob, eps=1e-12):
     return -np.mean(y * np.log(prob) + (1-y) * np.log(1-prob))
 
 if __name__ == "__main__":
-    if len(sys.argv) >= 2:
-        names = sys.argv[1:]
-        for name in names:
+    names = sys.argv[1:]
+    full_pools = "--full-pools" in names
+    if full_pools:
+        names.remove("--full-pools")
+    for name in names:
+        if full_pools:
+            run_k_fold_on_profile(name, only_playlists=FULL_POOLS[name])
+        else:
             run_k_fold_on_profile(name)
-            print()
+        print()

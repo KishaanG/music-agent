@@ -42,7 +42,7 @@ If you do not use YouTube, you can convert your playlist from other music platfo
 *Videos longer than 10 minutes must be confirmed before analyzing. These videos take a lot of memory in order to download and analyze.*
 
 ## Data
-Analyzed playlists are saved in `src/feature_data/` and ratings in `src/profiles/`. All `.json` data is ignored by git, so a fresh clone starts empty: upload at least two playlists before comparing.
+Analyzed playlists are saved in `src/feature_data/` and ratings in `src/profiles/`. These are ignored by git, except for the playlists and profiles the report's evaluation uses (listed in `.gitignore`), so the evaluation commands below work on a fresh clone.
 
 ## How the model works
 - **Features:** audio features from Librosa (loudness, loudness range, main frequency, volume) plus YouTube data (view count, release year, genre tags).
@@ -56,6 +56,15 @@ Analyzed playlists are saved in `src/feature_data/` and ratings in `src/profiles
 python k_fold.py <profile name> [<profile name> ...]
 ```
 Runs 5-fold cross-validation, repeated 10 times, on each profile's ratings with the same model the app uses, including the prior that leans toward the person's own playlist (the one they rated against on the Label page; if there is none on record, the prior is flat). The app compares the own playlist with the playlist being rated, while k-fold compares it with all of the person's rated songs, so the prior leans a little differently. It prints recall and precision (predicting a like when the chance is 50% or more), log loss, and the within-playlist AUC with a shuffled-label check that the model beats chance.
+
+Add `--full-pools` to use only the playlists each person rated in full (`FULL_POOLS` in `k_fold.py`).
+
+The blind test, also run from inside `src/`:
+```
+python -m analysis.blind_test score analysis/blind_test_kishaan.json kishaan-hitrate
+python -m analysis.blind_test score analysis/blind_test_michael.json michael-hitrate
+```
+`pick` chose the 30 songs in these records. Its random half can't be redrawn exactly, so the records are what the tests used.
 
 ## View Profile
 ```

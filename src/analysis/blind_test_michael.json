@@ -1,0 +1,209 @@
+{
+ "test": "Predicted-song hit rate for Michael on Kishaan's playlist (PLfWWpbfGpAAc)",
+ "declared_at": "2026-12-05T21:36:02.485874+00:00",
+ "frozen_model": {
+  "commit": "2927372",
+  "how": "SongRating(own PLG5F1QgQ7kSY, PLfWWpbfGpAAc, rater michael).getFinalPredictions()",
+  "michael_ratings": 56,
+  "unrated_candidates": 410
+ },
+ "groups": {
+  "top": "the 15 unrated songs with the highest predicted chance",
+  "random": "15 songs drawn from the other 395 unrated songs with numpy default_rng(20261305)"
+ },
+ "procedure": "Michael rates all 30 on the Label tab on his own machine as person michael-hitrate, own playlist PLG5F1QgQ7kSY, pool hit-rate-test-michael, then sends back src/profiles/michael-hitrate.json. He does not know which songs are in which group. The page shows no predictions.",
+ "like": "love or ok (what the model trains on)",
+ "primary_rule": "PASS if top-group likes > random-group likes with one-sided Fisher exact p < 0.05, otherwise FAIL (same rule as Kishaan's test)",
+ "power_note": "If the frozen probabilities are accurate this passes about 67% of the time (simulated). The top predictions (mean about 0.97) come from only 56 ratings and are probably overconfident.",
+ "secondary_descriptive": [
+  "top-group like rate vs its mean prediction",
+  "random-group like rate vs its mean prediction",
+  "same comparisons with love only"
+ ],
+ "expected_if_calibrated": {
+  "top_mean_prediction": 0.97,
+  "random_mean_prediction": 0.66
+ },
+ "songs": {
+  "OQ6R4TU5Vwo": {
+   "group": "random",
+   "predicted": 0.6433,
+   "artist": "Polo G",
+   "title": "Polo G - 21 (Official Music Video)"
+  },
+  "rTNmdqzZllE": {
+   "group": "top",
+   "predicted": 0.9667,
+   "artist": "Drake",
+   "title": "Summer Games"
+  },
+  "-HLGCKkDoPw": {
+   "group": "random",
+   "predicted": 0.8134,
+   "artist": "Drake",
+   "title": "Come Thru"
+  },
+  "edrDGEn4s5A": {
+   "group": "random",
+   "predicted": 0.9382,
+   "artist": "Grana Persegue",
+   "title": "Grana Persegue - Real Ps, Ryan Janooba"
+  },
+  "ft78CY3SSEc": {
+   "group": "top",
+   "predicted": 0.9724,
+   "artist": "NEMZZZ",
+   "title": "NEMZZZ - ESCAPE (OFFICIAL VIDEO)"
+  },
+  "XA4lNmf-KCk": {
+   "group": "top",
+   "predicted": 0.9765,
+   "artist": "BURN",
+   "title": "BURN - Kanye West & Ty Dolla $ign (lyrics)"
+  },
+  "DYh6CJWdSHY": {
+   "group": "top",
+   "predicted": 0.9841,
+   "artist": "Drake",
+   "title": "Drake - Away From Home (Audio)"
+  },
+  "qBfumFLB_Rw": {
+   "group": "top",
+   "predicted": 0.9664,
+   "artist": "Latto",
+   "title": "Latto - Hostage feat. 21 Savage (Audio)"
+  },
+  "gTf36GEcK8s": {
+   "group": "top",
+   "predicted": 0.9604,
+   "artist": "Migos Feat. Drake",
+   "title": "Migos Feat. Drake - Having Our Way (Official Audio)"
+  },
+  "rtqw4C0mOMc": {
+   "group": "random",
+   "predicted": 0.5684,
+   "artist": "Migos Feat. Polo G",
+   "title": "Migos Feat. Polo G - Malibu (Official Audio)"
+  },
+  "UpYb4C2--UY": {
+   "group": "random",
+   "predicted": 0.4637,
+   "artist": "21 Savage",
+   "title": "21 Savage - all of me (Official Audio)"
+  },
+  "dNWeAdH4YuU": {
+   "group": "random",
+   "predicted": 0.8365,
+   "artist": "Drake, Qendresa",
+   "title": "Slap The City"
+  },
+  "onP2eoO7byc": {
+   "group": "random",
+   "predicted": 0.7382,
+   "artist": "Future, Metro Boomin, Travis Scott",
+   "title": "Future, Metro Boomin, Travis Scott - Cinderella (Official Audio)"
+  },
+  "qUfyX83py2E": {
+   "group": "random",
+   "predicted": 0.5877,
+   "artist": "Drake, 21 Savage",
+   "title": "Spin Bout U"
+  },
+  "uRfnVY28x1k": {
+   "group": "random",
+   "predicted": 0.3257,
+   "artist": "Fivio Foreign, The Kid LAROI",
+   "title": "Fivio Foreign, The Kid LAROI - Paris to Tokyo (Official Video)"
+  },
+  "It8wlhCz0fw": {
+   "group": "random",
+   "predicted": 0.8904,
+   "artist": "Lil Baby & Lil Durk",
+   "title": "Lil Baby & Lil Durk - 2040 (Official Audio)"
+  },
+  "VryimpPgqJM": {
+   "group": "random",
+   "predicted": 0.6068,
+   "artist": "Drake, 21 Savage",
+   "title": "Circo Loco"
+  },
+  "U2beixNMeWA": {
+   "group": "top",
+   "predicted": 0.9796,
+   "artist": "YE",
+   "title": "YE - ALL THE LOVE (feat. ANDRÉ TROUTMAN)"
+  },
+  "-WOonkg_ZCo": {
+   "group": "top",
+   "predicted": 0.9724,
+   "artist": "Metro Boomin, Coi Leray",
+   "title": "Metro Boomin, Coi Leray - Self Love (Spider-Man: Across the Spider-Verse)"
+  },
+  "82s9QXO1dns": {
+   "group": "top",
+   "predicted": 0.9576,
+   "artist": "Gunna",
+   "title": "Gunna - rodeo dr [Official Visualizer]"
+  },
+  "osevy58ew2g": {
+   "group": "top",
+   "predicted": 0.9642,
+   "artist": "Kanye West, Ye",
+   "title": "HIGHS AND LOWS"
+  },
+  "acYUqMd9k2I": {
+   "group": "top",
+   "predicted": 0.9607,
+   "artist": "21 Savage & Metro Boomin",
+   "title": "21 Savage & Metro Boomin - Glock In My Lap (Official Music Video)"
+  },
+  "8RFbYtOet4g": {
+   "group": "random",
+   "predicted": 0.5779,
+   "artist": "Drake",
+   "title": "Star67"
+  },
+  "hKoArMoNzqM": {
+   "group": "top",
+   "predicted": 0.9794,
+   "artist": "163Margs, Sainté",
+   "title": "Airing Calls"
+  },
+  "v-rxFHRTrJc": {
+   "group": "random",
+   "predicted": 0.4861,
+   "artist": "A Boogie Wit Da Hoodie",
+   "title": "A Boogie Wit Da Hoodie - Swervin feat. 6ix9ine [Official Audio]"
+  },
+  "x30_IHP1x3s": {
+   "group": "top",
+   "predicted": 0.9712,
+   "artist": "Drake",
+   "title": "Janice STFU"
+  },
+  "3lZ0odP46pA": {
+   "group": "random",
+   "predicted": 0.5622,
+   "artist": "Sainte",
+   "title": "Hunnids"
+  },
+  "mckg2Eo51Qo": {
+   "group": "random",
+   "predicted": 0.8675,
+   "artist": "Drake",
+   "title": "Virginia Beach"
+  },
+  "zGeRfeHGgFM": {
+   "group": "top",
+   "predicted": 0.9629,
+   "artist": "Offset",
+   "title": "DISSOLVE"
+  },
+  "LaJ7SWa4-QU": {
+   "group": "top",
+   "predicted": 0.9821,
+   "artist": "Travis Scott",
+   "title": "Travis Scott - DA WIZARD (Official Audio)"
+  }
+ }
+}

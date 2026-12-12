@@ -1,0 +1,215 @@
+{
+  "name": "Michael",
+  "ratings": {
+    "UpYb4C2--UY": {
+      "like": true,
+      "playlist_id": "hit-rate-test",
+      "source": "label",
+      "rated_at": "2026-12-05T22:02:55.230037+00:00",
+      "level": "love"
+    },
+    "uRfnVY28x1k": {
+      "like": false,
+      "playlist_id": "hit-rate-test",
+      "source": "label",
+      "rated_at": "2026-12-05T22:03:14.816629+00:00"
+    },
+    "osevy58ew2g": {
+      "like": true,
+      "playlist_id": "hit-rate-test",
+      "source": "label",
+      "rated_at": "2026-12-05T22:03:37.670680+00:00",
+      "level": "ok"
+    },
+    "3lZ0odP46pA": {
+      "like": true,
+      "playlist_id": "hit-rate-test",
+      "source": "label",
+      "rated_at": "2026-12-05T22:03:49.073210+00:00",
+      "level": "love"
+    },
+    "edrDGEn4s5A": {
+      "like": true,
+      "playlist_id": "hit-rate-test",
+      "source": "label",
+      "rated_at": "2026-12-05T22:04:14.411819+00:00",
+      "level": "ok"
+    },
+    "hKoArMoNzqM": {
+      "like": true,
+      "playlist_id": "hit-rate-test",
+      "source": "label",
+      "rated_at": "2026-12-05T22:04:31.243712+00:00",
+      "level": "love"
+    },
+    "zGeRfeHGgFM": {
+      "like": true,
+      "playlist_id": "hit-rate-test",
+      "source": "label",
+      "rated_at": "2026-12-05T22:05:08.976627+00:00",
+      "level": "ok"
+    },
+    "LaJ7SWa4-QU": {
+      "like": true,
+      "playlist_id": "hit-rate-test",
+      "source": "label",
+      "rated_at": "2026-12-05T22:05:43.317170+00:00",
+      "level": "ok"
+    },
+    "82s9QXO1dns": {
+      "like": true,
+      "playlist_id": "hit-rate-test",
+      "source": "label",
+      "rated_at": "2026-12-05T22:07:39.132929+00:00",
+      "level": "ok"
+    },
+    "dNWeAdH4YuU": {
+      "like": true,
+      "playlist_id": "hit-rate-test",
+      "source": "label",
+      "rated_at": "2026-12-05T22:08:20.972290+00:00",
+      "level": "ok"
+    },
+    "rtqw4C0mOMc": {
+      "like": true,
+      "playlist_id": "hit-rate-test",
+      "source": "label",
+      "rated_at": "2026-12-05T22:09:25.950268+00:00",
+      "level": "ok"
+    },
+    "U2beixNMeWA": {
+      "like": false,
+      "playlist_id": "hit-rate-test",
+      "source": "label",
+      "rated_at": "2026-12-05T22:09:41.599152+00:00"
+    },
+    "XA4lNmf-KCk": {
+      "like": true,
+      "playlist_id": "hit-rate-test",
+      "source": "label",
+      "rated_at": "2026-12-05T22:09:57.578993+00:00",
+      "level": "ok"
+    },
+    "VryimpPgqJM": {
+      "like": true,
+      "playlist_id": "hit-rate-test",
+      "source": "label",
+      "rated_at": "2026-12-05T22:10:37.935796+00:00",
+      "level": "ok"
+    },
+    "qBfumFLB_Rw": {
+      "like": true,
+      "playlist_id": "hit-rate-test",
+      "source": "label",
+      "rated_at": "2026-12-05T22:11:03.045018+00:00",
+      "level": "ok"
+    },
+    "8RFbYtOet4g": {
+      "like": true,
+      "playlist_id": "hit-rate-test",
+      "source": "label",
+      "rated_at": "2026-12-05T22:17:29.873934+00:00",
+      "level": "ok"
+    },
+    "v-rxFHRTrJc": {
+      "like": true,
+      "playlist_id": "hit-rate-test",
+      "source": "label",
+      "rated_at": "2026-12-05T22:18:04.072004+00:00",
+      "level": "ok"
+    },
+    "-HLGCKkDoPw": {
+      "like": true,
+      "playlist_id": "hit-rate-test",
+      "source": "label",
+      "rated_at": "2026-12-05T22:18:18.953898+00:00",
+      "level": "ok"
+    },
+    "qUfyX83py2E": {
+      "like": true,
+      "playlist_id": "hit-rate-test",
+      "source": "label",
+      "rated_at": "2026-12-05T22:18:47.692180+00:00",
+      "level": "ok"
+    },
+    "acYUqMd9k2I": {
+      "like": true,
+      "playlist_id": "hit-rate-test",
+      "source": "label",
+      "rated_at": "2026-12-05T22:19:22.961240+00:00",
+      "level": "love"
+    },
+    "rTNmdqzZllE": {
+      "like": true,
+      "playlist_id": "hit-rate-test",
+      "source": "label",
+      "rated_at": "2026-12-05T22:19:43.136070+00:00",
+      "level": "ok"
+    },
+    "DYh6CJWdSHY": {
+      "like": true,
+      "playlist_id": "hit-rate-test",
+      "source": "label",
+      "rated_at": "2026-12-05T22:19:59.409590+00:00",
+      "level": "ok"
+    },
+    "It8wlhCz0fw": {
+      "like": true,
+      "playlist_id": "hit-rate-test",
+      "source": "label",
+      "rated_at": "2026-12-05T22:20:32.135716+00:00",
+      "level": "ok"
+    },
+    "gTf36GEcK8s": {
+      "like": true,
+      "playlist_id": "hit-rate-test",
+      "source": "label",
+      "rated_at": "2026-12-05T22:21:08.384442+00:00",
+      "level": "ok"
+    },
+    "-WOonkg_ZCo": {
+      "like": true,
+      "playlist_id": "hit-rate-test",
+      "source": "label",
+      "rated_at": "2026-12-05T22:23:49.281052+00:00",
+      "level": "ok"
+    },
+    "onP2eoO7byc": {
+      "like": true,
+      "playlist_id": "hit-rate-test",
+      "source": "label",
+      "rated_at": "2026-12-05T22:24:15.695640+00:00",
+      "level": "ok"
+    },
+    "mckg2Eo51Qo": {
+      "like": true,
+      "playlist_id": "hit-rate-test",
+      "source": "label",
+      "rated_at": "2026-12-05T22:24:35.081638+00:00",
+      "level": "ok"
+    },
+    "ft78CY3SSEc": {
+      "like": true,
+      "playlist_id": "hit-rate-test",
+      "source": "label",
+      "rated_at": "2026-12-05T22:24:52.783996+00:00",
+      "level": "love"
+    },
+    "OQ6R4TU5Vwo": {
+      "like": true,
+      "playlist_id": "hit-rate-test",
+      "source": "label",
+      "rated_at": "2026-12-05T22:25:13.119722+00:00",
+      "level": "ok"
+    },
+    "x30_IHP1x3s": {
+      "like": false,
+      "playlist_id": "hit-rate-test",
+      "source": "label",
+      "rated_at": "2026-12-05T22:25:28.254287+00:00"
+    }
+  },
+  "label_sessions": {
+    "hit-rate-test": "PLG5F1QgQ7kSY"
+  }
+}

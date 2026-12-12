@@ -1,0 +1,209 @@
+{
+ "test": "Predicted-song hit rate on Michael's playlist (PLG5F1QgQ7kSY)",
+ "declared_at": "2026-12-05T20:01:01.770173+00:00",
+ "frozen_model": {
+  "commit": "2927372",
+  "how": "SongRating(own PLfWWpbfGpAAc, PLG5F1QgQ7kSY, rater kishaan).getFinalPredictions()",
+  "kishaan_ratings": 479,
+  "unrated_candidates": 403
+ },
+ "groups": {
+  "top": "the 15 unrated songs with the highest predicted chance",
+  "random": "15 songs drawn from the other 388 unrated songs with numpy default_rng(20261205)"
+ },
+ "procedure": "Kishaan rates all 30 on the Label tab as person kishaan-hitrate, own playlist PLfWWpbfGpAAc, pool hit-rate-test. He does not know which songs are in which group. The page shows no predictions.",
+ "like": "love or ok (what the model trains on)",
+ "primary_rule": "PASS if top-group likes > random-group likes with one-sided Fisher exact p < 0.05, otherwise FAIL",
+ "power_note": "If the frozen probabilities are accurate, this design passes about 59% of the time (simulated), so a FAIL alone does not show the model is useless",
+ "secondary_descriptive": [
+  "top-group like rate vs its mean prediction",
+  "random-group like rate vs its mean prediction",
+  "same comparisons with love only"
+ ],
+ "expected_if_calibrated": {
+  "top_mean_prediction": 0.445,
+  "random_mean_prediction": 0.096
+ },
+ "songs": {
+  "h8pXX-BRB-w": {
+   "group": "random",
+   "predicted": 0.1272,
+   "artist": "Young Eman",
+   "title": "Young Eman - ghetto"
+  },
+  "h-UnzzJCpyc": {
+   "group": "top",
+   "predicted": 0.3657,
+   "artist": "EsDeeKid",
+   "title": "EsDeeKid - Ferragamo"
+  },
+  "UxzDhg4xO7Y": {
+   "group": "random",
+   "predicted": 0.0997,
+   "artist": "fakemink",
+   "title": "fakemink - Black Jeep feat. Fimiguerrero"
+  },
+  "Hasx8XG67G8": {
+   "group": "random",
+   "predicted": 0.1071,
+   "artist": "Young Eman, Emannuel Manunure",
+   "title": "exist."
+  },
+  "tpg9bEmhN1U": {
+   "group": "random",
+   "predicted": 0.1332,
+   "artist": "ST3V OR STUNNA, Stephen Fash",
+   "title": "Ti Wón Jù"
+  },
+  "hmdzniMJOZs": {
+   "group": "top",
+   "predicted": 0.3767,
+   "artist": "EsDeeKid & Rico Ace",
+   "title": "EsDeeKid & Rico Ace - Phantom"
+  },
+  "Mrsu5HSEH3g": {
+   "group": "top",
+   "predicted": 0.387,
+   "artist": "Ledbyher",
+   "title": "Ledbyher - DIRTY RUMOURS"
+  },
+  "wkZC8oE8R7M": {
+   "group": "top",
+   "predicted": 0.6533,
+   "artist": "Jim Legxacy x Dave",
+   "title": "Jim Legxacy x Dave - 3x"
+  },
+  "auI-NctPu4M": {
+   "group": "top",
+   "predicted": 0.3477,
+   "artist": "Ledbyher",
+   "title": "Ledbyher - 2BON2B (Lyric Video)"
+  },
+  "ekUJO06JU8w": {
+   "group": "random",
+   "predicted": 0.1356,
+   "artist": "Ciel",
+   "title": "WURK"
+  },
+  "Kt9Yod0KgsM": {
+   "group": "random",
+   "predicted": 0.1414,
+   "artist": "EsDeeKid & Fimiguerrero",
+   "title": "EsDeeKid & Fimiguerrero - 5am"
+  },
+  "9fsHYBn6HhU": {
+   "group": "random",
+   "predicted": 0.0902,
+   "artist": "Elijah Aike",
+   "title": "Elijah Aike - TROUBLE (MUSIC VIDEO)"
+  },
+  "feVALOhGAk4": {
+   "group": "top",
+   "predicted": 0.3504,
+   "artist": "H.LLS, Ledbyher",
+   "title": "LIBRA"
+  },
+  "TCNeHyjAZ6g": {
+   "group": "top",
+   "predicted": 0.4152,
+   "artist": "Jim Legxacy",
+   "title": "i just banged a snus in canada water"
+  },
+  "oPli8belNXo": {
+   "group": "random",
+   "predicted": 0.1117,
+   "artist": "kuru",
+   "title": "kuru - U wld never do it"
+  },
+  "7No3BNdOzP0": {
+   "group": "top",
+   "predicted": 0.5705,
+   "artist": "Yves!",
+   "title": "THE WORLD."
+  },
+  "OTVD-AWPr9s": {
+   "group": "random",
+   "predicted": 0.0482,
+   "artist": "Juveniall",
+   "title": "Juveniall - Nwanyioma | Flexx & Flow Performance"
+  },
+  "XxFCHpUJcA4": {
+   "group": "top",
+   "predicted": 0.4976,
+   "artist": "Mura Masa & Ledbyher",
+   "title": "Mura Masa & Ledbyher - Needja (Official Video)"
+  },
+  "7IOp-vJkuFk": {
+   "group": "random",
+   "predicted": 0.0939,
+   "artist": "SINN6R",
+   "title": "Runner"
+  },
+  "qfDIhj8UIfc": {
+   "group": "top",
+   "predicted": 0.5081,
+   "artist": "Jim Legxacy",
+   "title": "Jim Legxacy - stick"
+  },
+  "K6QjQeKfmUs": {
+   "group": "top",
+   "predicted": 0.3335,
+   "artist": "EsDeeKid, Fakemink & Rico Ace",
+   "title": "EsDeeKid, Fakemink & Rico Ace - LV Sandals"
+  },
+  "BX7HxUIIPOI": {
+   "group": "random",
+   "predicted": 0.072,
+   "artist": "Darkio Blacks",
+   "title": "Darkio Blacks - Calamari In a Ford Focus #FREEDUTCH"
+  },
+  "SspI37cdAKA": {
+   "group": "top",
+   "predicted": 0.3984,
+   "artist": "Ledbyher",
+   "title": "Ledbyher - BACKWARDS,INTO U (Official Video)"
+  },
+  "8xfiQXRp-6A": {
+   "group": "random",
+   "predicted": 0.0264,
+   "artist": "SBTV: Music",
+   "title": "Harlem Spartans (Blanco x MizOrMac x Bis) | Kent Nizzy [Music Video]: SBTV (4K)"
+  },
+  "2adSbahhybA": {
+   "group": "top",
+   "predicted": 0.3607,
+   "artist": "Rico Ace x EsDeeKid",
+   "title": "Rico Ace x EsDeeKid - Bally"
+  },
+  "GDxUIszqTcQ": {
+   "group": "random",
+   "predicted": 0.119,
+   "artist": "Ciel",
+   "title": "BACK2DATRVP"
+  },
+  "CbLFEHG6dpY": {
+   "group": "top",
+   "predicted": 0.542,
+   "artist": "Jim Legxacy",
+   "title": "new david bowie"
+  },
+  "3O07e-QNhgo": {
+   "group": "top",
+   "predicted": 0.5637,
+   "artist": "Jim Legxacy",
+   "title": "father"
+  },
+  "0av8VSsurKE": {
+   "group": "random",
+   "predicted": 0.0209,
+   "artist": "N4T, JBIZ, N. Simms-Brown, J. Dodoo",
+   "title": "GANGALIA"
+  },
+  "aHA1mlliiUA": {
+   "group": "random",
+   "predicted": 0.1173,
+   "artist": "w0nderthug, Quddus Abatunde Shittu, soma",
+   "title": "BEEHIVE"
+  }
+ }
+}

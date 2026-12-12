@@ -8,5 +8,22 @@ __pycache__/
 .env
 
 *.json
+# except the ratings and playlists the report's evaluation uses, so k_fold.py and src/analysis run on a fresh clone
+!src/profiles/kishaan.json
+!src/profiles/michael.json
+!src/profiles/kishaan-hitrate.json
+!src/profiles/michael-hitrate.json
+!src/feature_data/playlist_features_PLfWWpbfGpAAc.json
+!src/feature_data/playlist_features_PLG5F1QgQ7kSY.json
+!src/feature_data/playlist_features_PLbo7ydKeznHw.json
+!src/feature_data/playlist_features_PLJ0znSXEBYxM.json
+!src/feature_data/playlist_features_REGpart2.json
+!src/feature_data/playlist_features_sample-playlist.json
+!src/feature_data/playlist_features_michael-liked-artists.json
+!src/feature_data/playlist_features_hit-rate-test.json
+!src/feature_data/playlist_features_hit-rate-test-michael.json
+!src/feature_data/playlist_features_PLc8bf9yHHCuw.json
+!src/analysis/*.json
+
 # Downloaded audio (temporary, large)
 src/audio_files/
