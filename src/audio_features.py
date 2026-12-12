@@ -12,8 +12,6 @@ import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.ticker import FuncFormatter
 
-__all__ = [ "AudioFeatures" ]
-
 # Fit tempo to a range of 70 to 180, as for example 60 bpm = 120 bpm or 200 bpm = 100 bpm
 # This is the range that bpm_finder uses, which is used for bucketing the tempos
 MINIMUM_TEMPO = 70

@@ -214,7 +214,6 @@ def results(comp_id):
     size, limit = combined_playlist.chooseSize(request.args.get("size"), [d["progress"]["rated"] for d in display], len(ranked))
     mode = combined_playlist.chooseMode(request.args.get("mode"))
     songs = combined_playlist.pickPlaylist(ranked, size, mode)
-    comp.exportResults()
     return render_template("results.html", comp=comp, songs=songs, size=size, limit=limit, mode=mode,
                            names=[d["rater_name"] for d in display], guess_from=combined_playlist.firstGuessIndex(songs),
                            links=combined_playlist.youtubeLinks(songs), default_size=combined_playlist.DEFAULT_SIZE)

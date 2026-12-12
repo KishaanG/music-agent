@@ -45,7 +45,7 @@ If you do not use YouTube, you can convert your playlist from other music platfo
 Analyzed playlists are saved in `src/feature_data/` and ratings in `src/profiles/`. These are ignored by git, except for the playlists and profiles the report's evaluation uses (listed in `.gitignore`), so the evaluation commands below work on a fresh clone.
 
 ## How the model works
-- **Features:** audio features from Librosa (loudness, loudness range, main frequency, volume) plus YouTube data (view count, release year, genre tags).
+- **Features:** audio features from Librosa (main frequency, volume) and pyloudnorm (loudness), as well as YouTube data (view count, release year, genre tags).
 - **Model:** Bayesian logistic regression per person. It gives every song a chance of being liked and how uncertain that chance is.
 - **Prior:** before any ratings, the model leans toward songs that look like the person's own playlist.
 - **Artist score:** how often the person liked other songs by the same artist.

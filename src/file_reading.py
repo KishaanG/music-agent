@@ -1,15 +1,6 @@
 import os
 import json
 
-__all__ = [
-    "getJSONFileFullPathname",
-    "getIDFromFilename",
-    "getFilenames",
-    "playlistAlreadyAnalyzed",
-    "getAudioFolderPathname"
-]
-
-RESULTS_FOLDER = "./results"
 TEMPORARY_AUDIO_FOLDER = "./audio_files"
 FEATURE_DATA_FOLDER = "./feature_data"
 LABELS_FOLDER = "./labels"
@@ -21,7 +12,7 @@ RESULT_PREFIX = "comparison_results_"
 JSON_EXTENSION = ".json"
 
 def createFolders():
-    for path in [RESULTS_FOLDER, TEMPORARY_AUDIO_FOLDER, FEATURE_DATA_FOLDER, LABELS_FOLDER, PROFILES_FOLDER]:
+    for path in [TEMPORARY_AUDIO_FOLDER, FEATURE_DATA_FOLDER, LABELS_FOLDER, PROFILES_FOLDER]:
         os.makedirs(path, exist_ok=True)
 
 def getJSONFileFullPathname(id):
@@ -53,11 +44,6 @@ def getAudioFolderPathname():
 def getFeatureData(playlist_id):
     with open(getJSONFileFullPathname(playlist_id), "r", encoding="utf-8") as file:
         return json.load(file)
-
-def uploadResults(results, comp_id):
-    pathname = os.path.join(RESULTS_FOLDER, f"{RESULT_PREFIX}{comp_id}{JSON_EXTENSION}")
-    with open(pathname, "w", encoding="utf-8") as file:
-        json.dump(results, file, indent=2, ensure_ascii=False)
 
 def getCookies():
     path = os.getenv("COOKIES_LOCATION")
